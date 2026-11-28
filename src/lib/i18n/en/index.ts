@@ -640,13 +640,13 @@ const en = {
 			addManualHint: 'End now, destination from my location',
 			allTrips: 'All trips',
 			allTripsHint: '{year}: {count} {{count:trip|trips}}, {km} km',
-			openPc: 'Open the table (PC)',
 			loading: 'Loading...',
 			noVehicle: 'No vehicle is selected.',
 			goToSettings: 'Open the settings',
 			loadError: 'Could not load the data: {error}',
-			// The link in the PC header on a narrow screen
+			// The two icons of the PC / phone switch (Task 98): tooltip and aria-label
 			phoneLink: 'Phone version',
+			pcLink: 'PC version',
 			statsTitle: 'Stats {year}',
 		},
 		places: {

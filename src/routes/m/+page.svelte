@@ -18,6 +18,7 @@
 	import { haReadings } from '$lib/haReadings';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import MobileBar from '$lib/components/mobile/MobileBar.svelte';
+	import ViewSwitch from '$lib/components/ViewSwitch.svelte';
 	import MobileVehicleGate from '$lib/components/mobile/MobileVehicleGate.svelte';
 	import CompensationBanner from '$lib/components/CompensationBanner.svelte';
 	import { fixed, whole } from '$lib/components/mobile/MobileFormat';
@@ -102,7 +103,9 @@
 <MobileBar
 	title={$LL.mobile.home.title()}
 	subtitle={$activeVehicleStore ? `${$activeVehicleStore.name} ${$activeVehicleStore.licensePlate}` : ''}
-/>
+>
+	{#snippet right()}<ViewSwitch current="mobile" />{/snippet}
+</MobileBar>
 
 <MobileVehicleGate>
 	<div class="body" data-testid="mobile-home">
@@ -213,7 +216,6 @@
 				{/if}
 			</section>
 		{/if}
-		<a class="plain" href="/" data-testid="mobile-home-pc">{$LL.mobile.home.openPc()}</a>
 	</div>
 </MobileVehicleGate>
 
@@ -252,16 +254,6 @@
 		font-size: 0.875rem;
 		font-weight: 400;
 		opacity: 0.9;
-	}
-
-	.plain {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--accent-primary);
-		font-weight: 600;
-		text-decoration: none;
-		align-self: flex-start;
 	}
 
 	.stats {

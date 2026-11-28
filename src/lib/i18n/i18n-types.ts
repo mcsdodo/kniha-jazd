@@ -2161,10 +2161,6 @@ type RootTranslation = {
 			 */
 			allTripsHint: RequiredParams<'count' | 'km' | 'year'>
 			/**
-			 * O​t​v​o​r​i​ť​ ​t​a​b​u​ľ​k​u​ ​(​P​C​)
-			 */
-			openPc: string
-			/**
 			 * N​a​č​í​t​a​v​a​ ​s​a​.​.​.
 			 */
 			loading: string
@@ -2185,6 +2181,10 @@ type RootTranslation = {
 			 * M​o​b​i​l​n​á​ ​v​e​r​z​i​a
 			 */
 			phoneLink: string
+			/**
+			 * P​C​ ​v​e​r​z​i​a
+			 */
+			pcLink: string
 			/**
 			 * Š​t​a​t​i​s​t​i​k​y​ ​{​y​e​a​r​}
 			 * @param {number} year
@@ -5696,10 +5696,6 @@ export type TranslationFunctions = {
 			 */
 			allTripsHint: (arg: { count: number, km: string, year: number }) => LocalizedString
 			/**
-			 * Otvoriť tabuľku (PC)
-			 */
-			openPc: () => LocalizedString
-			/**
 			 * Načítava sa...
 			 */
 			loading: () => LocalizedString
@@ -5719,6 +5715,10 @@ export type TranslationFunctions = {
 			 * Mobilná verzia
 			 */
 			phoneLink: () => LocalizedString
+			/**
+			 * PC verzia
+			 */
+			pcLink: () => LocalizedString
 			/**
 			 * Štatistiky {year}
 			 */

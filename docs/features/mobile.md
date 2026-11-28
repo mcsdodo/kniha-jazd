@@ -15,9 +15,10 @@ estimate of a manual trip, and the origin default of a manual trip.
 
 ### 1. Start page (`/m`)
 
-1. Open `/m`. On a narrow screen (640 px or less), the PC header has the link
-   **Mobilná verzia** to this page.
-2. The bar shows the active vehicle.
+1. Open `/m`. Each PC page has a switch with two icons, a monitor and a phone, at the
+   right end of the header (Task 98). The phone icon opens this page.
+2. The bar shows the active vehicle, and the same switch with the phone icon active.
+   The monitor icon opens the PC page.
 3. Four buttons:
    - **Pridať z Fuelio** -- only when the three `DROPBOX_*` secrets are set
      (`is_fuelio_available`).
@@ -35,7 +36,6 @@ estimate of a manual trip, and the origin default of a manual trip.
 7. The suggestions of the PC page show too: the compensation banner when the year is
    over the limit, and the suggested fill-up of the open period ("Návrh tankovania",
    `legendSuggestedFillup` of `get_trip_grid_data`).
-8. **Otvoriť tabuľku (PC)** opens the PC page.
 
 ### 2. All trips (`/m/jazdy`)
 
@@ -190,7 +190,9 @@ on the list, and the place stays.
 - **Layout:** [src/routes/+layout.svelte:24](../../src/routes/+layout.svelte) sets
   `isMobile` for `/m` and `/m/...`. The branch at line 130 renders the page without the
   PC header, but keeps the startup (vehicle, read-only mode) and the read-only banner.
-  The PC nav link `nav-mobile` is at line 155. It shows only at 640 px or less.
+  The PC header shows the PC / phone switch
+  [ViewSwitch.svelte](../../src/lib/components/ViewSwitch.svelte) at all screen widths;
+  `/m` shows it in the `right` slot of its `MobileBar` (Task 98).
 - **Pages:**
   - [src/routes/m/+page.svelte](../../src/routes/m/+page.svelte) -- start page: the buttons, and the year stats from `calculate_trip_stats` and `get_trip_grid_data` (the suggested fill-up) with [CompensationBanner.svelte](../../src/lib/components/CompensationBanner.svelte).
     It calls `getTripsForYear`, `calculateTripStats` and `isFuelioAvailable`.
@@ -288,7 +290,7 @@ with the GPS route of a Fuelio trip, so a failed route save keeps the trip.
 
 | File | Purpose |
 |------|---------|
-| [src/routes/+layout.svelte](../../src/routes/+layout.svelte) | The `/m` branch without the PC header; the `nav-mobile` link |
+| [src/routes/+layout.svelte](../../src/routes/+layout.svelte) | The `/m` branch without the PC header; the PC / phone switch in the header |
 | [src/lib/haReadings.ts](../../src/lib/haReadings.ts) | The Home Assistant readings next to the year stats, for the PC page and the phone start page |
 | [src/routes/m/](../../src/routes/m/) | The five phone pages |
 | [src/lib/components/mobile/](../../src/lib/components/mobile/) | Place picker, maps, trip card and detail, bar, vehicle gate |

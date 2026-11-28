@@ -640,13 +640,13 @@ const sk = {
 			addManualHint: 'Koniec teraz, cieľ podľa mojej polohy',
 			allTrips: 'Všetky jazdy',
 			allTripsHint: '{year:number}: {count:number} {{count:|jazda||jazdy||jázd}}, {km:string} km',
-			openPc: 'Otvoriť tabuľku (PC)',
 			loading: 'Načítava sa...',
 			noVehicle: 'Nie je vybrané žiadne vozidlo.',
 			goToSettings: 'Otvoriť nastavenia',
 			loadError: 'Údaje sa nepodarilo načítať: {error:string}',
-			// The link in the PC header on a narrow screen
+			// The two icons of the PC / phone switch (Task 98): tooltip and aria-label
 			phoneLink: 'Mobilná verzia',
+			pcLink: 'PC verzia',
 			statsTitle: 'Štatistiky {year:number}',
 		},
 		places: {

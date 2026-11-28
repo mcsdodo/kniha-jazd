@@ -2,7 +2,7 @@
 
 Quick overview of all tasks and their status.
 
-**Last updated:** 2026-11-23 (Task [97](./_done/97-fuelio-place-field/) archived.)
+**Last updated:** 2026-11-28 (Task [98](./_done/98-view-switch/) done.)
 
 ## Active Tasks
 
@@ -23,6 +23,7 @@ Quick overview of all tasks and their status.
 
 | # | Task | Completed |
 |---|------|-----------|
+| 98 | [View Switch](./_done/98-view-switch/) -- PC / phone icon switch at the right end of the PC header (all widths) and in the bar of `/m`; replaces the narrow-only "Mobilná verzia" link and "Otvoriť tabuľku (PC)"; no automatic redirect; mockup: frame 1 of [docs/mockups/jazdy.html](../docs/mockups/jazdy.html), screen 1 of [docs/mockups/mobil.html](../docs/mockups/mobil.html) | 2026-11-28 |
 | 97 | [Fuelio Place Field](./_done/97-fuelio-place-field/) -- one text field with place suggestions for each end of the Fuelio "Pridať" dialog, instead of a select plus a name input; PC only; mockup: frames 5 and 5b of [docs/mockups/fuelio.html](../docs/mockups/fuelio.html); committed locally, not pushed | 2026-11-23 |
 | 96 | [Mobile Places](./_done/96-mobile-places/) -- `/m/miesta`: place list with search, edit screen (name, position by search, map tap or GPS, home mark, delete), new place; frontend only; mockup: screens 1, 10-12 of [docs/mockups/mobil.html](../docs/mockups/mobil.html); on `main`, not released | 2026-11-06 |
 | 89 | [Home Place + MCP](./_done/89-home-place-mcp/) -- ✅ A home mark on a place, journey grouping in core, and a read-only MCP endpoint at `/mcp`; see [docs/features/mcp-endpoint.md](../docs/features/mcp-endpoint.md) and [BIZ-026](../DECISIONS.md#biz-026-journeys-away-from-home) | 2026-10-05 |

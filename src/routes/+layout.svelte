@@ -12,6 +12,7 @@
 	import Toast from '$lib/components/Toast.svelte';
 	import GlobalConfirm from '$lib/components/GlobalConfirm.svelte';
 	import InvoiceIndicator from '$lib/components/InvoiceIndicator.svelte';
+	import ViewSwitch from '$lib/components/ViewSwitch.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let { children } = $props();
@@ -151,8 +152,6 @@
 					<a href="/settings" class="nav-link" class:active={$page.url.pathname === '/settings'}>
 						{$LL.app.nav.settings()}
 					</a>
-					<!-- Task 93: on a narrow screen, a link to the phone pages -->
-					<a href="/m" class="nav-link phone-link" data-testid="nav-mobile">{$LL.mobile.home.phoneLink()}</a>
 				</nav>
 			</div>
 			<div class="header-right">
@@ -187,6 +186,8 @@
 						</select>
 					</div>
 				{/if}
+				<!-- Task 98: the PC / phone switch, at all screen widths -->
+				<ViewSwitch current="pc" tone="header" />
 			</div>
 		</div>
 	</header>
@@ -376,14 +377,6 @@
 			flex: 1;
 			width: 0;
 		}
-		.main-nav .phone-link {
-			display: inline-block;
-		}
-	}
-
-	/* The phone link shows only under 640px (see the media query above). */
-	.phone-link {
-		display: none;
 	}
 
 	select:focus {

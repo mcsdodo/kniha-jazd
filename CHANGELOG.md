@@ -21,6 +21,9 @@ databázu len na čítanie.
 - **Strata údajov:** žiadna
 - **Image, volume, port:** bez zmeny
 
+### Zmenené
+- **Prepínač PC a telefón** - Hlavička každej PC stránky má vpravo prepínač s dvoma ikonami, monitor a telefón, pri každej šírke okna. Ikona telefónu otvorí `/m`. Úvodná stránka `/m` má rovnaký prepínač v hornej lište a ikona monitora otvorí PC stránku. Prepínač nahradil odkaz Mobilná verzia, ktorý sa ukazoval len na úzkej obrazovke, a odkaz Otvoriť tabuľku (PC) na `/m`.
+
 ## [2.9.0] - 2026-11-23
 
 ### Pokyny k aktualizácii

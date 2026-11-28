@@ -76,6 +76,9 @@ header.page p { margin: 4px 0; color: var(--page-muted); max-width: 80ch; }
 .apphdr .left { display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; }
 .apphdr .title { font-size: 1.3rem; font-weight: 600; padding: 4px 12px; border-radius: 4px; }
 .apphdr nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.view-switch { display: inline-flex; border: 1px solid rgba(255,255,255,0.45); border-radius: 6px; overflow: hidden; font-size: 0.85rem; }
+.view-switch span { padding: 4px 8px; display: inline-flex; align-items: center; }
+.view-switch .on { background: rgba(255,255,255,0.22); font-weight: 600; }
 .apphdr nav span { color: var(--text-on-header-muted); padding: 6px 12px; border-radius: 4px; font-weight: 500; white-space: nowrap; }
 .apphdr .on { background: rgba(255,255,255,0.2); color: var(--text-on-header) !important; }
 .apphdr .right { display: flex; gap: 14px; align-items: center; font-size: 0.9rem; }
@@ -198,6 +201,7 @@ header.page p { margin: 4px 0; color: var(--page-muted); max-width: 80ch; }
         <div class="right">
           <span>Vozidlo:<span class="sel">Škoda Octavia (BA123XY) v</span></span>
           <span>Rok:<span class="sel">2026 v</span></span>
+          <span class="view-switch" data-testid="view-switch"><span class="on" title="PC verzia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span title="Mobilná verzia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></span></span>
         </div>
       </div>
       <div class="banner-ro"><span>⚠️</span><span>Databáza bola aktualizovaná novšou verziou aplikácie. Režim len na čítanie.</span></div>
@@ -206,7 +210,9 @@ header.page p { margin: 4px 0; color: var(--page-muted); max-width: 80ch; }
       <li>The title "Kniha Jázd" opens the logbook. The active page has a lighter background in the nav.</li>
       <li>The red count next to "Doklady" is the number of Paperless fuel invoices with no trip (tooltip "Nepriradené doklady"). Other-cost invoices do not count. It refreshes every 5 min and after an assign. It hides at 0 and on an error (<code>count_unlinked_paperless_fuel_invoices</code>).</li>
       <li>"Fuelio" shows only when the three <code>DROPBOX_*</code> env vars are set (<code>is_fuelio_available</code>).</li>
-      <li>Below 640 px the nav also shows "Mobilná verzia", a link to <code>/m</code>.</li>
+      <li>A switch with two icons, a monitor and a phone, shows at the right end of the header on each PC page, at all screen widths. The monitor is active. The phone opens <code>/m</code>.</li>
+      <li>The icons have no text. The tooltip and the <code>aria-label</code> are "PC verzia" and "Mobilná verzia".</li>
+      <li>Below 640 px the header wraps: "Vozidlo:" takes a full row, and the switch follows "Rok:".</li>
       <li>"Vozidlo:" lists "name (plate)". With no vehicle it shows "-- Žiadne vozidlá --". A change sets the active vehicle and resets the year to the current year.</li>
       <li>"Rok:" shows only with an active vehicle. It lists the current year and each year with trips, newest first. A year with no data jumps to the newest year with data.</li>
       <li>The yellow banner shows only in read-only mode: the database has migrations that this build does not know. The banner has no buttons.</li>
