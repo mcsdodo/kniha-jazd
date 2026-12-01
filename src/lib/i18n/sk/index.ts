@@ -765,6 +765,12 @@ const sk = {
 			alternative: '{n:number}: {km:string} km, {min:number} min',
 			routeNumber: 'Podľa trasy {n:number}: {km:string} km, {min:number} min',
 			routeNotSaved: 'Jazda bola pridaná, ale jej trasa sa neuložila: {error:string}',
+			loopNeedsKm: 'Rovnaké miesto odchodu a cieľa: zadajte km a vygeneruje sa okruh.',
+			loopGenerating: 'Generujem okruh...',
+			loopSummary: 'Okruh: {km:string} km, {min:number} min',
+			loopFailed: 'Okruh sa nedá vygenerovať: {error:string}. Zadajte začiatok.',
+			loopNoCandidates: 'Pri tomto mieste nie sú miesta na okruh. Zadajte začiatok, jazda sa uloží bez mapy.',
+			loopRegenerate: 'Generovať znova',
 			picker: {
 				placeholder: 'Vyberte miesto',
 				newHere: '+ Nové miesto tu',

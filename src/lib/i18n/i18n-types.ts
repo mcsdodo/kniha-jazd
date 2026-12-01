@@ -2641,6 +2641,33 @@ type RootTranslation = {
 			 * @param {string} error
 			 */
 			routeNotSaved: RequiredParams<'error'>
+			/**
+			 * R​o​v​n​a​k​é​ ​m​i​e​s​t​o​ ​o​d​c​h​o​d​u​ ​a​ ​c​i​e​ľ​a​:​ ​z​a​d​a​j​t​e​ ​k​m​ ​a​ ​v​y​g​e​n​e​r​u​j​e​ ​s​a​ ​o​k​r​u​h​.
+			 */
+			loopNeedsKm: string
+			/**
+			 * G​e​n​e​r​u​j​e​m​ ​o​k​r​u​h​.​.​.
+			 */
+			loopGenerating: string
+			/**
+			 * O​k​r​u​h​:​ ​{​k​m​}​ ​k​m​,​ ​{​m​i​n​}​ ​m​i​n
+			 * @param {string} km
+			 * @param {number} min
+			 */
+			loopSummary: RequiredParams<'km' | 'min'>
+			/**
+			 * O​k​r​u​h​ ​s​a​ ​n​e​d​á​ ​v​y​g​e​n​e​r​o​v​a​ť​:​ ​{​e​r​r​o​r​}​.​ ​Z​a​d​a​j​t​e​ ​z​a​č​i​a​t​o​k​.
+			 * @param {string} error
+			 */
+			loopFailed: RequiredParams<'error'>
+			/**
+			 * P​r​i​ ​t​o​m​t​o​ ​m​i​e​s​t​e​ ​n​i​e​ ​s​ú​ ​m​i​e​s​t​a​ ​n​a​ ​o​k​r​u​h​.​ ​Z​a​d​a​j​t​e​ ​z​a​č​i​a​t​o​k​,​ ​j​a​z​d​a​ ​s​a​ ​u​l​o​ž​í​ ​b​e​z​ ​m​a​p​y​.
+			 */
+			loopNoCandidates: string
+			/**
+			 * G​e​n​e​r​o​v​a​ť​ ​z​n​o​v​a
+			 */
+			loopRegenerate: string
 			picker: {
 				/**
 				 * V​y​b​e​r​t​e​ ​m​i​e​s​t​o
@@ -6141,6 +6168,30 @@ export type TranslationFunctions = {
 			 * Jazda bola pridaná, ale jej trasa sa neuložila: {error}
 			 */
 			routeNotSaved: (arg: { error: string }) => LocalizedString
+			/**
+			 * Rovnaké miesto odchodu a cieľa: zadajte km a vygeneruje sa okruh.
+			 */
+			loopNeedsKm: () => LocalizedString
+			/**
+			 * Generujem okruh...
+			 */
+			loopGenerating: () => LocalizedString
+			/**
+			 * Okruh: {km} km, {min} min
+			 */
+			loopSummary: (arg: { km: string, min: number }) => LocalizedString
+			/**
+			 * Okruh sa nedá vygenerovať: {error}. Zadajte začiatok.
+			 */
+			loopFailed: (arg: { error: string }) => LocalizedString
+			/**
+			 * Pri tomto mieste nie sú miesta na okruh. Zadajte začiatok, jazda sa uloží bez mapy.
+			 */
+			loopNoCandidates: () => LocalizedString
+			/**
+			 * Generovať znova
+			 */
+			loopRegenerate: () => LocalizedString
 			picker: {
 				/**
 				 * Vyberte miesto

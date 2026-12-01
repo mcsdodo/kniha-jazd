@@ -882,15 +882,48 @@ export async function getManualTripEstimate(
 }
 
 /**
+ * Task 99: a loop of `targetKm` that starts and ends at `place`, for a manual
+ * trip with the same origin and destination. The backend generates it, as on
+ * /mapa: each call can give other stops. One route, with the start time for
+ * `endDatetime` and the `waypoints` to save. A failed loop is not an error:
+ * `routes` is empty and `error` says why.
+ */
+export async function getManualTripLoop(
+	place: EstimateEnd,
+	targetKm: number,
+	endDatetime: string,
+	provider: RouteProviderKind | null = null
+): Promise<ManualTripEstimate> {
+	return await apiCall('get_manual_trip_loop', {
+		...('placeId' in place ? { placeId: place.placeId } : { lat: place.lat, lon: place.lon }),
+		targetKm,
+		endDatetime,
+		provider
+	});
+}
+
+/**
+ * Task 99: the start of a manual trip that ends at `endDatetime` after a
+ * drive of `durationMin` ("YYYY-MM-DDTHH:MM"). The backend computes it
+ * (ADR-008).
+ */
+export async function getManualTripStart(endDatetime: string, durationMin: number): Promise<string> {
+	return await apiCall('get_manual_trip_start', { endDatetime, durationMin });
+}
+
+/**
  * Task 94: store the route alternative the user chose as the route of a trip
- * that was just added by hand. The backend takes the waypoints from the
- * trip's places; the trip km does not change.
+ * that was just added by hand. The trip km does not change. Task 99: the
+ * backend takes the mode from the trip. A direct route takes its points from
+ * the trip places (`waypoints` null); a loop needs the `waypoints` of the
+ * generated loop.
  */
 export async function saveManualTripRoute(
 	tripId: string,
 	polyline: string,
 	roadKm: number,
-	provider: RouteProviderKind | null
+	provider: RouteProviderKind | null,
+	waypoints: Waypoint[] | null = null
 ): Promise<void> {
-	await apiCall('save_manual_trip_route', { tripId, polyline, roadKm, provider });
+	await apiCall('save_manual_trip_route', { tripId, polyline, roadKm, provider, waypoints });
 }

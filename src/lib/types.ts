@@ -768,6 +768,10 @@ export interface ManualTripEstimate {
 	error: string | null;
 	/** Task 94: the service that routed; null when no route was asked for. */
 	provider: RouteProviderKind | null;
+	/** Task 99: 'loop' when the origin and the destination are the same
+	 *  place. The estimate then has no route: the page asks for the km and
+	 *  then for a loop (getManualTripLoop). */
+	mode: RouteMode;
 	/** Task 94: every alternative, fastest first. The fields above copy routes[0]. */
 	routes: ManualRoute[];
 }
@@ -787,6 +791,9 @@ export interface ManualRoute {
 	polyline: string;
 	/** Decoded [lat, lon] pairs for L.polyline. */
 	coordinates: [number, number][];
+	/** Task 99: the points of a loop, sent back to save it. Empty for a
+	 *  direct route. */
+	waypoints: Waypoint[];
 }
 
 /** Task 93: the defaults of the phone manual-entry page. */

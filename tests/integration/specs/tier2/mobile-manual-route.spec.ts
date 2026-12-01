@@ -6,6 +6,10 @@
  * The mock router (KNIHA_JAZD_MOCK_ROUTER) answers OSRM with 90 km and Sygic
  * with 100 km, one route each. The alternatives and the km math are in the
  * backend tests (mobile_tests.rs); this spec checks the page flow only.
+ *
+ * Task 99: the same place as Odkiaľ and Kam is a loop of the typed km. The
+ * mock router gives the loop 90 km and 60 min (OSRM); its matrix is the
+ * straight line, so the Bratislava district set works offline.
  */
 
 import { waitForAppReady } from '../../utils/app';
@@ -19,7 +23,23 @@ interface Trip {
 interface RouteMap {
   provider: string | null;
   roadKm: number;
+  targetKm: number;
+  mode: 'loop' | 'direct';
+  waypoints: { lat: number; lon: number }[];
   coordinates: [number, number][];
+}
+
+/** Set an input in one step: typing "45" would fire "4" first. */
+async function setInput(testId: string, value: string): Promise<void> {
+  await browser.execute(
+    (sel: string, v: string) => {
+      const input = document.querySelector(sel) as HTMLInputElement;
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    `[data-testid="${testId}"]`,
+    value
+  );
 }
 
 /** Pick a place in one of the two pickers of /m/nova. */
@@ -31,6 +51,8 @@ async function pick(testId: string, placeId: string): Promise<void> {
 
 describe('Tier 2: phone manual trip route', () => {
   beforeEach(async () => {
+    // The phone pages have no h1, which waitForAppReady waits for.
+    await browser.url('/');
     await waitForAppReady();
     await ensureLanguage('en');
   });
@@ -108,5 +130,85 @@ describe('Tier 2: phone manual trip route', () => {
     expect(route).not.toBeNull();
     expect(route!.provider).toBe('sygic');
     expect(route!.roadKm).toBe(100);
+  });
+
+  it('generates a loop of the typed km for the same origin and destination (Task 99)', async () => {
+    const vehicle = await seedVehicle({
+      name: 'Phone Loop Test',
+      licensePlate: 'MOB-099',
+      initialOdometer: 50000,
+      vehicleType: 'Ice',
+      tankSizeLiters: 50,
+      tpConsumption: 6.0,
+    });
+    const vehicleId = vehicle.id as string;
+    // Near the Bratislava centre: inside the district set of the loop
+    // generator. Not at the place of the test above: the GPS picks the
+    // nearest place.
+    const home = await rpc<{ id: string }>('create_place', {
+      name: 'Loop Test Home',
+      lat: 48.155,
+      lon: 17.12,
+      source: 'manual',
+    });
+
+    await setActiveVehicle(vehicleId);
+    await browser.emulate('geolocation', { latitude: 48.155, longitude: 17.12, accuracy: 10 });
+    await browser.url('/m/nova');
+    await $('[data-testid="m-nova"]').waitForDisplayed({ timeout: 15000 });
+
+    // "Kam" reads the GPS on mount, and Chrome can answer with the cached
+    // point of the test above (maximumAge 30 s): no place there, so "Kam"
+    // switches to a new place. Wait for either answer, then pick the place.
+    const destination = await $('[data-testid="m-nova-destination-select"]');
+    const pickExisting = await $('[data-testid="m-nova-destination-pick-existing"]');
+    await browser.waitUntil(
+      async () =>
+        (await pickExisting.isExisting()) ||
+        ((await destination.isExisting()) && (await destination.getValue()) === home.id),
+      { timeout: 15000, timeoutMsg: 'the GPS of Kam did not answer' }
+    );
+    if (await pickExisting.isExisting()) await pickExisting.click();
+    await pick('m-nova-destination', home.id);
+    await pick('m-nova-origin', home.id);
+
+    // Not routed from the place to the same place: the page asks for the km.
+    const summary = await $('[data-testid="m-nova-route"]');
+    await browser.waitUntil(async () => (await summary.getText()).includes('type the km'), {
+      timeout: 10000,
+      timeoutMsg: 'the page did not ask for the km of the loop',
+    });
+    expect(await $('[data-testid="m-nova-map"]').isExisting()).toBe(false);
+
+    await setInput('m-nova-km', '45');
+    await $('[data-testid="m-nova-map"]').waitForDisplayed({ timeout: 10000 });
+    await browser.waitUntil(async () => (await summary.getText()).includes('Loop: 90.0 km, 60 min'), {
+      timeout: 10000,
+      timeoutMsg: 'the loop summary did not show',
+    });
+    // The typed km stays; the start comes from the loop drive time.
+    expect(await $('[data-testid="m-nova-km"]').getValue()).toBe('45');
+    const start = await $('[data-testid="m-nova-start"]').getValue();
+    const end = await $('[data-testid="m-nova-end"]').getValue();
+    expect(new Date(end).getTime() - new Date(start).getTime()).toBe(60 * 60 * 1000);
+    await $('[data-testid="m-nova-loop-regenerate"]').waitForDisplayed({ timeout: 5000 });
+
+    await $('[data-testid="m-nova-save"]').click();
+    await browser.waitUntil(async () => (await browser.getUrl()).endsWith('/m'), {
+      timeout: 15000,
+      timeoutMsg: 'the page did not return to /m after the save',
+    });
+    expect(await $('.toast-error').isExisting()).toBe(false);
+
+    const year = new Date().getFullYear();
+    const trips = await rpc<Trip[]>('get_trips_for_year', { vehicleId, year });
+    expect(trips.length).toBe(1);
+    expect(trips[0].distanceKm).toBe(45);
+    const route = await rpc<RouteMap | null>('get_trip_route', { tripId: trips[0].id });
+    expect(route).not.toBeNull();
+    expect(route!.mode).toBe('loop');
+    expect(route!.roadKm).toBe(90);
+    expect(route!.targetKm).toBe(45);
+    expect(route!.waypoints.length).toBeGreaterThanOrEqual(3);
   });
 });

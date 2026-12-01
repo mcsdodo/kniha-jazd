@@ -1059,8 +1059,9 @@ pub async fn collect_route_map_pages(
 // ---------------------------------------------------------------------------
 
 /// Loop when the row points at the same place twice, direct otherwise. Place
-/// ids decide it now; no string fold is involved.
-fn mode_for(trip: &Trip) -> RouteMode {
+/// ids decide it now; no string fold is involved. Also the mode of a route
+/// that the phone saves (task 99), so the two pages cannot disagree.
+pub(crate) fn mode_for(trip: &Trip) -> RouteMode {
     if trip.origin_place_id == trip.destination_place_id {
         RouteMode::Loop
     } else {
@@ -1076,7 +1077,8 @@ fn placed_endpoint(places: &[Place], id: Uuid) -> Option<Place> {
         .cloned()
 }
 
-/// The map view's entry point, and `mode_for`'s only caller.
+/// The map view's entry point. (`save_manual_trip_route_internal` also calls
+/// `mode_for`.)
 ///
 /// Synchronous and network-free: the endpoints are a database lookup against the
 /// place book, not a geocode. That is what the book bought -- see ADR-032.

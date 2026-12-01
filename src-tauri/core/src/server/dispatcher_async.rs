@@ -396,6 +396,45 @@ pub async fn dispatch_async(
             .await;
             Some(result.map(|v| serde_json::to_value(v).unwrap()))
         }
+        // Task 99: a loop of the typed km for a manual trip to the same place.
+        "get_manual_trip_loop" => {
+            #[derive(serde::Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Args {
+                // A place id, or both lat and lon, as one end of the estimate.
+                #[serde(default)]
+                place_id: Option<String>,
+                #[serde(default)]
+                lat: Option<f64>,
+                #[serde(default)]
+                lon: Option<f64>,
+                target_km: f64,
+                end_datetime: String,
+                #[serde(default)]
+                provider: Option<crate::route_map::RouteProviderKind>,
+            }
+            let a: Args = match parse_args(args) {
+                Ok(a) => a,
+                Err(e) => return Some(Err(e)),
+            };
+            let place = match crate::commands_internal::EstimateEnd::from_args(a.place_id, a.lat, a.lon) {
+                Ok(place) => place,
+                Err(e) => return Some(Err(e)),
+            };
+            let provider = match crate::route_map::route_provider(a.provider, vec![]) {
+                Ok(p) => p,
+                Err(e) => return Some(Err(e)),
+            };
+            let result = crate::commands_internal::get_manual_trip_loop_internal(
+                &state.db,
+                provider.as_ref(),
+                &place,
+                a.target_km,
+                &a.end_datetime,
+            )
+            .await;
+            Some(result.map(|v| serde_json::to_value(v).unwrap()))
+        }
         "route_round_trip" => {
             #[derive(serde::Deserialize)]
             #[serde(rename_all = "camelCase")]
@@ -1123,6 +1162,35 @@ mod tests {
             .expect("geocode_place must be handled here, not by dispatch_sync")
             .unwrap_err();
         assert!(err.contains("query"), "got: {err}");
+    }
+
+    /// Task 99: get_manual_trip_loop awaits the router, so it must be routed
+    /// here. Missing args and an unknown place fail before any router call.
+    #[tokio::test]
+    async fn get_manual_trip_loop_is_an_async_command_taking_a_place_a_km_and_an_end() {
+        let state = ServerState {
+            db: std::sync::Arc::new(crate::db::Database::in_memory().unwrap()),
+            app_state: std::sync::Arc::new(crate::app_state::AppState::new()),
+            app_dir: std::env::temp_dir(),
+            static_dir: std::env::temp_dir(),
+        };
+        let call = |args: Value| dispatch_async("get_manual_trip_loop", args, &state);
+
+        let err = call(json!({ "endDatetime": "2026-11-05T12:00" }))
+            .await
+            .expect("handled here, not by dispatch_sync")
+            .unwrap_err();
+        assert!(err.contains("targetKm"), "got: {err}");
+        let err = call(json!({ "targetKm": 45.0, "endDatetime": "2026-11-05T12:00" }))
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert!(err.contains("place id"), "got: {err}");
+        let err = call(json!({ "placeId": "no-such-id", "targetKm": 45.0, "endDatetime": "2026-11-05T12:00" }))
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert!(err.contains("no-such-id"), "got: {err}");
     }
 
     /// Task 93: get_manual_trip_estimate awaits the router, so it must be

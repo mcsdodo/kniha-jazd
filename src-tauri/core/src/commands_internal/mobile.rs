@@ -1,5 +1,9 @@
 //! The phone pages under /m (Task 93): the places near a GPS point, the
 //! route estimate of a manual trip, and its origin default. None needs Fuelio.
+//!
+//! Task 99: a manual trip with the same origin and destination is a loop, as
+//! on `/mapa` (`mode_for`). The estimate does not route it; the page asks for
+//! the km and then for a loop of that km (`get_manual_trip_loop_internal`).
 
 use chrono::{Duration, NaiveDateTime};
 use serde::Serialize;
@@ -9,7 +13,10 @@ use crate::commands_internal::helpers::parse_iso_datetime;
 use crate::db::Database;
 use crate::app_state::AppState;
 use crate::check_read_only;
-use crate::commands_internal::route_maps::{build_route_map, decode_coordinates, MAX_ALTERNATIVES};
+use crate::commands_internal::route_maps::{
+    build_route_map, decode_coordinates, generate_route_internal, mode_for,
+    LoopAnchor, MAX_ALTERNATIVES,
+};
 use crate::models::{RouteMode, Waypoint};
 use crate::route_map::{RouteProvider, RouteProviderKind};
 
@@ -80,6 +87,9 @@ pub struct ManualTripEstimate {
     pub error: Option<String>,
     /// The service that routed. `None` when no route was asked for.
     pub provider: Option<RouteProviderKind>,
+    /// Task 99: `loop` when the origin and the destination are the same.
+    /// The estimate then has no route: the page asks for the km first.
+    pub mode: RouteMode,
     pub routes: Vec<ManualRoute>,
 }
 
@@ -100,6 +110,27 @@ pub struct ManualRoute {
     pub polyline: String,
     /// Decoded `[lat, lon]` pairs, ready for L.polyline.
     pub coordinates: Vec<[f64; 2]>,
+    /// Task 99: the points of a loop, place first and last. The page sends
+    /// them back to save the loop. Empty for a direct route: its points are
+    /// the trip places.
+    pub waypoints: Vec<Waypoint>,
+}
+
+impl ManualRoute {
+    /// A route of a trip that ends at `end`.
+    fn new(end: NaiveDateTime, road_km: f64, duration_s: f64, polyline: String, waypoints: Vec<Waypoint>) -> Self {
+        let (minutes, start) = start_before(end, duration_s);
+        Self {
+            route_km: (road_km * 10.0).round() / 10.0,
+            distance_km: crate::commands_internal::trips::logbook_km(road_km),
+            duration_min: minutes,
+            start_datetime: start,
+            road_km,
+            coordinates: decode_coordinates(&polyline),
+            polyline,
+            waypoints,
+        }
+    }
 }
 
 impl ManualTripEstimate {
@@ -111,7 +142,25 @@ impl ManualTripEstimate {
             start_datetime: None,
             error: Some(error),
             provider: None,
+            mode: RouteMode::Direct,
             routes: Vec::new(),
+        }
+    }
+
+    /// `routes`, with the old top-level fields copied from the first route.
+    fn routed(mode: RouteMode, provider: RouteProviderKind, routes: Vec<ManualRoute>) -> Self {
+        let Some(first) = routes.first().cloned() else {
+            return Self { mode, ..Self::failed("The router returned no route".into()) };
+        };
+        Self {
+            route_km: Some(first.route_km),
+            distance_km: Some(first.distance_km),
+            duration_min: Some(first.duration_min),
+            start_datetime: Some(first.start_datetime),
+            error: None,
+            provider: Some(provider),
+            mode,
+            routes,
         }
     }
 }
@@ -148,9 +197,34 @@ impl EstimateEnd {
     }
 }
 
+/// The position of one end and its name. The outer `Err` is an unknown place;
+/// the inner one is a place without coordinates (a failed estimate, not an
+/// error).
+fn resolve_end(db: &Database, end: &EstimateEnd) -> Result<Result<LoopAnchor, String>, String> {
+    match end {
+        EstimateEnd::Point(lat, lon) => {
+            Ok(Ok(LoopAnchor { lat: *lat, lon: *lon, name: format!("{lat:.5}, {lon:.5}") }))
+        }
+        EstimateEnd::Place(id) => {
+            let place = db
+                .get_place(id)
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| format!("Miesto neexistuje: {id}"))?;
+            Ok(match (place.lat, place.lon) {
+                (Some(lat), Some(lon)) => Ok(LoopAnchor { lat, lon, name: place.name }),
+                _ => Err(format!("Miesto nemá polohu: {}", place.name)),
+            })
+        }
+    }
+}
+
 /// Route from the origin to the destination, and the start time of a trip
 /// that ends at `end_datetime`. A bad end or an unknown place is an `Err`; a
 /// place without coordinates or a failed route is not.
+///
+/// Task 99: the same origin and destination is a loop. It is not routed (the
+/// router gives 0 km and 0 s for it): the answer has `mode = loop` and no
+/// route.
 pub async fn get_manual_trip_estimate_internal(
     db: &Database,
     provider: &dyn RouteProvider,
@@ -163,18 +237,13 @@ pub async fn get_manual_trip_estimate_internal(
     // end has no coordinates.
     let mut ends = Vec::new();
     for e in [origin, destination] {
-        ends.push(match e {
-            EstimateEnd::Point(lat, lon) => Ok((*lat, *lon)),
-            EstimateEnd::Place(id) => {
-                let place = db
-                    .get_place(id)
-                    .map_err(|e| e.to_string())?
-                    .ok_or_else(|| format!("Miesto neexistuje: {id}"))?;
-                match (place.lat, place.lon) {
-                    (Some(lat), Some(lon)) => Ok((lat, lon)),
-                    _ => Err(format!("Miesto nemá polohu: {}", place.name)),
-                }
-            }
+        ends.push(resolve_end(db, e)?.map(|a| (a.lat, a.lon)));
+    }
+    if origin == destination {
+        return Ok(ManualTripEstimate {
+            error: None,
+            mode: RouteMode::Loop,
+            ..ManualTripEstimate::failed(String::new())
         });
     }
     let points = match ends.into_iter().collect::<Result<Vec<_>, String>>() {
@@ -187,41 +256,65 @@ pub async fn get_manual_trip_estimate_internal(
     };
     let routes: Vec<ManualRoute> = fetched
         .into_iter()
-        .map(|route| {
-            let (minutes, start) = start_before(end, route.duration_s);
-            ManualRoute {
-                route_km: (route.road_km * 10.0).round() / 10.0,
-                distance_km: crate::commands_internal::trips::logbook_km(route.road_km),
-                duration_min: minutes,
-                start_datetime: start,
-                road_km: route.road_km,
-                coordinates: decode_coordinates(&route.polyline),
-                polyline: route.polyline,
-            }
-        })
+        .map(|route| ManualRoute::new(end, route.road_km, route.duration_s, route.polyline, Vec::new()))
         .collect();
-    let Some(first) = routes.first().cloned() else {
-        return Ok(ManualTripEstimate::failed("The router returned no route".into()));
+    Ok(ManualTripEstimate::routed(RouteMode::Direct, provider.kind(), routes))
+}
+
+/// Task 99: a loop of `target_km` that starts and ends at `place`, for a
+/// manual trip that ends at `end_datetime`. The same generator as `/mapa`,
+/// so the loop is random: each call can give other stops. One route; its
+/// `waypoints` are the points to save. A bad end, an unknown place or a km
+/// that is not more than 0 is an `Err`; a place without coordinates, a place
+/// outside the candidate areas or a failed route is a failed estimate.
+pub async fn get_manual_trip_loop_internal(
+    db: &Database,
+    provider: &dyn RouteProvider,
+    place: &EstimateEnd,
+    target_km: f64,
+    end_datetime: &str,
+) -> Result<ManualTripEstimate, String> {
+    let end = parse_iso_datetime(end_datetime)?;
+    if !(target_km > 0.0) || !target_km.is_finite() {
+        return Err(format!("The loop target must be more than 0 km, got {target_km}."));
+    }
+    let failed = |e: String| ManualTripEstimate { mode: RouteMode::Loop, ..ManualTripEstimate::failed(e) };
+    let anchor = match resolve_end(db, place)? {
+        Ok(anchor) => anchor,
+        Err(e) => return Ok(failed(e)),
     };
-    Ok(ManualTripEstimate {
-        route_km: Some(first.route_km),
-        distance_km: Some(first.distance_km),
-        duration_min: Some(first.duration_min),
-        start_datetime: Some(first.start_datetime),
-        error: None,
-        provider: Some(provider.kind()),
-        routes,
-    })
+    match generate_route_internal(provider, &anchor, target_km, None).await {
+        Ok(g) => {
+            let route = ManualRoute::new(end, g.road_km, g.duration_s, g.polyline, g.waypoints);
+            Ok(ManualTripEstimate::routed(RouteMode::Loop, provider.kind(), vec![route]))
+        }
+        Err(e) => Ok(failed(e)),
+    }
+}
+
+/// Task 99: the start of a manual trip that ends at `end_datetime` after a
+/// drive of `duration_min`. The page asks again when the user changes the end
+/// time of a loop: a new loop would have other stops.
+pub fn get_manual_trip_start_internal(end_datetime: &str, duration_min: i64) -> Result<String, String> {
+    let end = parse_iso_datetime(end_datetime)?;
+    if duration_min < 0 {
+        return Err(format!("The drive time must not be negative, got {duration_min} min."));
+    }
+    Ok((end - Duration::minutes(duration_min)).format("%Y-%m-%dT%H:%M").to_string())
 }
 
 /// Task 94: store the route the user chose on the phone as the route of a
 /// trip that was just added by hand.
 ///
-/// The waypoints come from the trip's own places, not from the browser. The
-/// trip km does not change: `target_km` is the trip km, so a typed km shows
-/// as a deviation on the map, as on `/mapa`. A second write after the trip
-/// commit, as with the GPS route of a Fuelio trip: if it fails, the trip
+/// The trip km does not change: `target_km` is the trip km, so a typed km
+/// shows as a deviation on the map, as on `/mapa`. A second write after the
+/// trip commit, as with the GPS route of a Fuelio trip: if it fails, the trip
 /// stays.
+///
+/// Task 99: the trip decides the mode (`mode_for`), not the browser. A direct
+/// route takes its two points from the trip places and `waypoints` must be
+/// `None`. A loop (the same origin and destination) needs the `waypoints` of
+/// the generated loop.
 pub fn save_manual_trip_route_internal(
     db: &Database,
     app_state: &AppState,
@@ -229,12 +322,25 @@ pub fn save_manual_trip_route_internal(
     polyline: String,
     road_km: f64,
     provider: Option<RouteProviderKind>,
+    waypoints: Option<Vec<Waypoint>>,
 ) -> Result<(), String> {
     check_read_only!(app_state);
     let trip = db
         .get_trip(trip_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| format!("Trip not found: {trip_id}"))?;
+    let mode = mode_for(&trip);
+    if mode == RouteMode::Loop {
+        let points = waypoints
+            .filter(|w| w.len() >= 2)
+            .ok_or("A trip to the same place needs the points of its loop.")?;
+        let mut map = build_route_map(trip_id, points, polyline, road_km, mode, false, None, Vec::new(), provider)?;
+        map.target_km = trip.distance_km;
+        return db.save_route_map(&map).map_err(|e| e.to_string());
+    }
+    if waypoints.is_some() {
+        return Err("Only a loop route takes points; this trip goes to another place.".into());
+    }
     let point = |id: &uuid::Uuid, name: &str| -> Result<Waypoint, String> {
         let place = db
             .get_place(&id.to_string())

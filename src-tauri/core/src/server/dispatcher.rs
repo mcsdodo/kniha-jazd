@@ -1244,6 +1244,9 @@ pub fn dispatch_sync(command: &str, args: Value, state: &ServerState) -> Result<
                 road_km: f64,
                 #[serde(default)]
                 provider: Option<crate::route_map::RouteProviderKind>,
+                // Task 99: the points of a loop. Absent for a direct route.
+                #[serde(default)]
+                waypoints: Option<Vec<crate::models::Waypoint>>,
             }
             let a: Args = parse_args(args)?;
             crate::commands_internal::save_manual_trip_route_internal(
@@ -1253,8 +1256,22 @@ pub fn dispatch_sync(command: &str, args: Value, state: &ServerState) -> Result<
                 a.polyline,
                 a.road_km,
                 a.provider,
+                a.waypoints,
             )?;
             Ok(serde_json::Value::Null)
+        }
+        // Task 99: the start of a loop after a new end time. The loop stays.
+        "get_manual_trip_start" => {
+            #[derive(serde::Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Args {
+                end_datetime: String,
+                duration_min: i64,
+            }
+            let a: Args = parse_args(args)?;
+            let start =
+                crate::commands_internal::get_manual_trip_start_internal(&a.end_datetime, a.duration_min)?;
+            Ok(serde_json::Value::String(start))
         }
         // ====================================================================
         // Unknown
@@ -1940,6 +1957,21 @@ mod tests {
     }
 
     /// Task 93: the origin default of the manual phone flow, camelCase both ways.
+    #[test]
+    fn get_manual_trip_start_over_rpc_takes_camel_case_args() {
+        let state = test_state();
+        let v = dispatch_sync(
+            "get_manual_trip_start",
+            json!({ "endDatetime": "2026-11-05T12:00", "durationMin": 51 }),
+            &state,
+        )
+        .unwrap();
+        assert_eq!(v, json!("2026-11-05T11:09"));
+        let err = dispatch_sync("get_manual_trip_start", json!({ "endDatetime": "2026-11-05T12:00" }), &state)
+            .unwrap_err();
+        assert!(err.contains("durationMin"), "got: {err}");
+    }
+
     #[test]
     fn get_manual_trip_defaults_over_rpc_takes_camel_case_args() {
         let state = test_state();

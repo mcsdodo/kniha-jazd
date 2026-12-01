@@ -227,11 +227,11 @@ async fn estimate_routes_from_origin_to_destination() {
         serde_json::json!({
             "routeKm": 398.4, "distanceKm": 398.0, "durationMin": 236,
             "startDatetime": "2026-11-05T08:04", "error": null,
-            "provider": "osrm",
+            "provider": "osrm", "mode": "direct",
             "routes": [{
                 "routeKm": 398.4, "distanceKm": 398.0, "durationMin": 236,
                 "startDatetime": "2026-11-05T08:04",
-                "roadKm": 398.36, "polyline": "", "coordinates": []
+                "roadKm": 398.36, "polyline": "", "coordinates": [], "waypoints": []
             }]
         })
     );
@@ -492,6 +492,7 @@ fn saved_route_uses_the_trip_places_and_keeps_the_trip_km() {
         "poly".into(),
         23.84,
         Some(crate::route_map::RouteProviderKind::Sygic),
+        None,
     )
     .unwrap();
 
@@ -523,6 +524,7 @@ fn saved_route_needs_a_known_trip_and_a_writable_book() {
         "poly".into(),
         1.0,
         None,
+        None,
     )
     .unwrap_err();
     assert!(err.contains("Trip not found"), "{err}");
@@ -533,6 +535,205 @@ fn saved_route_needs_a_known_trip_and_a_writable_book() {
     let trip_id = manual_trip(&db, &v, &a, &b, 10.0);
     let read_only = AppState::new();
     read_only.enable_read_only("newer database");
-    assert!(save_manual_trip_route_internal(&db, &read_only, &trip_id, "poly".into(), 10.0, None).is_err());
+    assert!(save_manual_trip_route_internal(&db, &read_only, &trip_id, "poly".into(), 10.0, None, None).is_err());
+    assert!(db.get_route_map(&trip_id).unwrap().is_none());
+}
+
+// ---------------------------------------------------------------------------
+// Task 99: the same origin and destination is a loop
+// ---------------------------------------------------------------------------
+
+/// A router for the loop generator: a straight-line matrix (as the mock
+/// router), and one fixed route that records the points it got.
+struct LoopRouter {
+    route: FetchedRoute,
+    asked: Mutex<Vec<Vec<(f64, f64)>>>,
+}
+
+impl LoopRouter {
+    fn new(road_km: f64, duration_s: f64) -> Self {
+        Self {
+            route: FetchedRoute { road_km, duration_s, polyline: "loop".into(), ..Default::default() },
+            asked: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl RouteProvider for LoopRouter {
+    async fn fetch(&self, coords: &[(f64, f64)]) -> Result<FetchedRoute, String> {
+        self.asked.lock().unwrap().push(coords.to_vec());
+        Ok(self.route.clone())
+    }
+
+    async fn fetch_alternatives(&self, _coords: &[(f64, f64)], _max: usize) -> Result<Vec<FetchedRoute>, String> {
+        unreachable!("a loop is never routed from the place to the same place")
+    }
+
+    async fn table(&self, coords: &[(f64, f64)]) -> Result<Vec<Vec<f64>>, String> {
+        use crate::route_map::areas::haversine_km;
+        Ok(coords.iter().map(|&a| coords.iter().map(|&b| haversine_km(a, b) * 1.3).collect()).collect())
+    }
+}
+
+// The bug of trip 10b2fdff: A -> A was routed, the router gave 0 km and 0 s,
+// so the start was the end and a 0 km direct route was saved.
+#[tokio::test]
+async fn estimate_with_the_same_place_is_a_loop_and_asks_no_router() {
+    let db = Database::in_memory().unwrap();
+    let a = place(&db, "A", HERE);
+    let router = LoopRouter::new(0.0, 0.0);
+    for end in [pl(&a), EstimateEnd::Point(HERE.0, HERE.1)] {
+        let r = get_manual_trip_estimate_internal(&db, &router, &end, &end, "2026-11-05T12:00")
+            .await
+            .unwrap();
+        assert_eq!(r.mode, crate::models::RouteMode::Loop);
+        assert!(r.routes.is_empty());
+        assert_eq!((r.route_km, r.distance_km, r.start_datetime), (None, None, None));
+        assert_eq!(r.error, None);
+    }
+    assert!(router.asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn estimate_between_two_places_is_direct() {
+    let db = Database::in_memory().unwrap();
+    let a = place(&db, "A", HERE);
+    let b = place(&db, "B", THERE);
+    let r = get_manual_trip_estimate_internal(&db, &Stub::route(1.0, 60.0), &pl(&a), &pl(&b), "2026-11-05T12:00")
+        .await
+        .unwrap();
+    assert_eq!(r.mode, crate::models::RouteMode::Direct);
+}
+
+#[tokio::test]
+async fn loop_has_one_route_that_starts_and_ends_at_the_place() {
+    let db = Database::in_memory().unwrap();
+    // HERE is the Bratislava centre: the district set, anchored at the place.
+    let a = place(&db, "Domov BA", HERE);
+    let router = LoopRouter::new(44.64, 3030.0); // 50.5 min
+    let r = get_manual_trip_loop_internal(&db, &router, &pl(&a), 45.0, "2026-11-05T12:00")
+        .await
+        .unwrap();
+    assert_eq!(r.mode, crate::models::RouteMode::Loop);
+    assert_eq!(r.error, None);
+    assert_eq!(r.provider, Some(crate::route_map::RouteProviderKind::Osrm));
+    assert_eq!(r.routes.len(), 1);
+    let route = &r.routes[0];
+    assert_eq!((route.route_km, route.distance_km, route.duration_min), (44.6, 45.0, 51));
+    assert_eq!(route.start_datetime, "2026-11-05T11:09");
+    assert_eq!((route.road_km, route.polyline.as_str()), (44.64, "loop"));
+    // At least one stop between the place and the place.
+    assert!(route.waypoints.len() >= 3, "{:?}", route.waypoints);
+    let first = route.waypoints.first().unwrap();
+    let last = route.waypoints.last().unwrap();
+    assert_eq!((first.lat, first.lon, first.name.as_deref()), (HERE.0, HERE.1, Some("Domov BA")));
+    assert_eq!(first, last);
+    // The router drew the line through exactly these points.
+    let points: Vec<(f64, f64)> = route.waypoints.iter().map(|w| (w.lat, w.lon)).collect();
+    assert_eq!(*router.asked.lock().unwrap(), vec![points]);
+    // The old fields copy routes[0].
+    assert_eq!(r.start_datetime.as_deref(), Some("2026-11-05T11:09"));
+    assert_eq!(r.duration_min, Some(51));
+}
+
+#[tokio::test]
+async fn loop_outside_the_candidate_areas_is_a_failed_estimate() {
+    let db = Database::in_memory().unwrap();
+    let far = place(&db, "Košice", THERE);
+    let router = LoopRouter::new(1.0, 60.0);
+    let r = get_manual_trip_loop_internal(&db, &router, &pl(&far), 45.0, "2026-11-05T12:00")
+        .await
+        .unwrap();
+    assert_eq!(r.mode, crate::models::RouteMode::Loop);
+    assert!(r.routes.is_empty());
+    let error = r.error.unwrap_or_default();
+    assert!(error.starts_with(crate::route_map::areas::NO_LOOP_CANDIDATES), "{error}");
+    assert!(router.asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn loop_rejects_a_bad_end_an_unknown_place_and_no_km() {
+    let db = Database::in_memory().unwrap();
+    let a = place(&db, "A", HERE);
+    let router = LoopRouter::new(1.0, 60.0);
+    let err = get_manual_trip_loop_internal(&db, &router, &pl(&a), 45.0, "5.11.2026").await.unwrap_err();
+    assert!(err.contains("Invalid datetime"), "{err}");
+    let err = get_manual_trip_loop_internal(&db, &router, &pl("no-such-id"), 45.0, "2026-11-05T12:00")
+        .await
+        .unwrap_err();
+    assert!(err.contains("no-such-id"), "{err}");
+    for km in [0.0, -1.0, f64::NAN] {
+        assert!(get_manual_trip_loop_internal(&db, &router, &pl(&a), km, "2026-11-05T12:00").await.is_err());
+    }
+    // A place without a position is a failed estimate, as for a direct route.
+    let b = unplaced(&db, "Chata bez polohy");
+    let r = get_manual_trip_loop_internal(&db, &router, &pl(&b), 45.0, "2026-11-05T12:00").await.unwrap();
+    assert!(r.error.is_some_and(|e| e.contains("Chata bez polohy")));
+    assert!(router.asked.lock().unwrap().is_empty());
+}
+
+// A new end time keeps the loop (the generator is random): the page asks for
+// the start of the shown route again.
+#[test]
+fn start_from_an_end_and_a_drive_time_in_minutes() {
+    assert_eq!(get_manual_trip_start_internal("2026-11-05T12:00", 51), Ok("2026-11-05T11:09".into()));
+    assert_eq!(get_manual_trip_start_internal("2027-01-01T00:10", 20), Ok("2026-12-31T23:50".into()));
+    assert!(get_manual_trip_start_internal("5.11.2026", 10).is_err());
+    assert!(get_manual_trip_start_internal("2026-11-05T12:00", -1).is_err());
+}
+
+fn loop_points() -> Vec<Waypoint> {
+    let w = |lat: f64, lon: f64, name: &str, idx: i32| Waypoint {
+        lat,
+        lon,
+        name: Some(name.into()),
+        node_idx: Some(idx),
+    };
+    vec![w(HERE.0, HERE.1, "Domov", 0), w(48.17, 17.06, "Karlova Ves", 3), w(HERE.0, HERE.1, "Domov", 0)]
+}
+
+#[test]
+fn saved_route_of_a_trip_to_the_same_place_is_the_loop() {
+    let db = Database::in_memory().unwrap();
+    let v = vehicle(&db);
+    let a = place(&db, "Domov", HERE);
+    let trip_id = manual_trip(&db, &v, &a, &a, 45.0);
+    save_manual_trip_route_internal(&db, &AppState::new(), &trip_id, "loop".into(), 44.64, None, Some(loop_points()))
+        .unwrap();
+
+    let map = db.get_route_map(&trip_id).unwrap().expect("a route row");
+    assert_eq!(map.mode, crate::models::RouteMode::Loop);
+    assert!(!map.round_trip);
+    assert_eq!(map.waypoints, loop_points());
+    assert_eq!((map.polyline.as_str(), map.road_km, map.target_km), ("loop", 44.64, 45.0));
+    assert!(map.dataset_version.is_some());
+    assert_eq!(db.get_trip(&trip_id).unwrap().unwrap().distance_km, 45.0);
+}
+
+#[test]
+fn saved_route_of_a_trip_to_the_same_place_needs_the_loop_points() {
+    let db = Database::in_memory().unwrap();
+    let v = vehicle(&db);
+    let a = place(&db, "Domov", HERE);
+    let trip_id = manual_trip(&db, &v, &a, &a, 45.0);
+    for points in [None, Some(vec![]), Some(loop_points()[..1].to_vec())] {
+        let err = save_manual_trip_route_internal(&db, &AppState::new(), &trip_id, "x".into(), 0.0, None, points)
+            .unwrap_err();
+        assert!(err.contains("loop"), "{err}");
+    }
+    assert!(db.get_route_map(&trip_id).unwrap().is_none());
+}
+
+#[test]
+fn saved_route_between_two_places_takes_no_points() {
+    let db = Database::in_memory().unwrap();
+    let v = vehicle(&db);
+    let a = place(&db, "A", HERE);
+    let b = place(&db, "B", THERE);
+    let trip_id = manual_trip(&db, &v, &a, &b, 10.0);
+    let err = save_manual_trip_route_internal(&db, &AppState::new(), &trip_id, "x".into(), 10.0, None, Some(loop_points()))
+        .unwrap_err();
+    assert!(err.contains("loop"), "{err}");
     assert!(db.get_route_map(&trip_id).unwrap().is_none());
 }

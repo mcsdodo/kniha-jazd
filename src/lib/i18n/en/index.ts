@@ -764,6 +764,12 @@ const en = {
 			alternative: '{n}: {km} km, {min} min',
 			routeNumber: 'By route {n}: {km} km, {min} min',
 			routeNotSaved: 'The trip was added, but its route was not saved: {error}',
+			loopNeedsKm: 'Same origin and destination: type the km to generate a loop.',
+			loopGenerating: 'Generating the loop...',
+			loopSummary: 'Loop: {km} km, {min} min',
+			loopFailed: 'The loop cannot be generated: {error}. Type the start.',
+			loopNoCandidates: 'There are no loop places near this place. Type the start; the trip saves without a map.',
+			loopRegenerate: 'Generate again',
 			picker: {
 				placeholder: 'Select a place',
 				newHere: '+ New place here',

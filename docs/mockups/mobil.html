@@ -130,7 +130,7 @@ header.page p { margin: 0; color: var(--muted); max-width: 65ch; }
   <h1>Kniha jázd on the phone: current state</h1>
   <p>Thirteen phone screens under <code>/m</code>, as they work on <code>main</code>. The example data is invented. The UI text is Slovak, as in the app. The notes under each screen say what the screen does.</p>
   <p>The source is <code>docs/mockups/mobil.html</code> in the repo. Its git history shows when the page changed.</p>
-  <p>An orange dashed box with the tag "Návrh (task NN)" marks a proposal that is not built yet. This page has no open proposal.</p>
+  <p>An orange dashed box with the tag "Návrh (task NN)" marks a proposal that is not built yet. Open proposal: screen 9b (task 99).</p>
   <p style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:0.9rem"><a style="color:var(--accent)" href="index.html">All mockups</a> <b>Mobil</b> <span style="color:var(--muted)">PC:</span> <a style="color:var(--accent)" href="jazdy.html">Jazdy</a><a style="color:var(--accent)" href="doklady.html">Doklady</a><a style="color:var(--accent)" href="fuelio.html">Fuelio</a><a style="color:var(--accent)" href="mapa.html">Mapa</a><a style="color:var(--accent)" href="miesta.html">Miesta</a><a style="color:var(--accent)" href="nastavenia.html">Nastavenia</a></p>
 </header>
 
@@ -505,6 +505,57 @@ header.page p { margin: 0; color: var(--muted); max-width: 65ch; }
       <li>The stored route keeps the trip km as its target, so a typed km shows as a deviation on the map, as on /mapa.</li>
       <li>If the trip saves but the route does not, the trip stays and a message says that the route was not saved, as on the Fuelio add page.</li>
       <li>The "avoid paid roads" checkboxes of a Sygic route stay on the PC /mapa page.</li>
+    </ul>
+  </section>
+
+  <!-- 9b. Same place: a loop (task 99) -->
+  <section class="screen" data-board="mobil-add-by-hand-loop">
+    <h2>9b. Same place as Odkiaľ and Kam: a loop <span class="tag">Návrh (task 99)</span></h2>
+    <div class="open"><span class="tag">Návrh (task 99)</span>
+    <div class="phone">
+      <div class="bar"><span><span class="back">&lt; Späť</span> &nbsp;Nová jazda</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="top"><span>Domov -&gt; Domov</span></div>
+          <div class="meta">Odkiaľ a Kam: to isté miesto</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="seg"><span class="on">OSRM</span><span>Sygic</span></div>
+          <div class="mapbox"><svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true"><polyline points="60,115 110,60 180,35 245,60 230,110 150,125 60,115" fill="none" stroke="#0984e3" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="115" r="7" fill="#27ae60" stroke="#fff" stroke-width="2"/></svg></div>
+        </div>
+        <div class="routebox">
+          <span class="head">Okruh: 44.6 km, 51 min</span>
+          <div class="input"><span>Generovať znova</span></div>
+          <div class="field">
+            <label for="p9b-end">Koniec</label>
+            <div class="input" id="p9b-end"><span>01.12.2026 16:25</span><span class="gps">Teraz</span></div>
+          </div>
+          <div class="field">
+            <label for="p9b-start">Začiatok</label>
+            <div class="input focus" id="p9b-start"><span>01.12.2026 15:34</span></div>
+            <span class="note">koniec - 51 min jazdy podľa trasy</span>
+          </div>
+          <div class="field">
+            <label for="p9b-km">Vzdialenosť (km)</label>
+            <div class="input" id="p9b-km"><span>45</span></div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="p9b-purpose">Účel</label>
+          <div class="input" id="p9b-purpose"><span class="hint">testovanie aplikácie</span></div>
+        </div>
+        <div class="save">Uložiť jazdu</div>
+      </div>
+    </div>
+    </div>
+    <ul class="ann">
+      <li class="prop"><b>The same place as Odkiaľ and Kam is a loop, as on /mapa.</b> The page does not route from the place to the same place: the router gives 0 km and 0 min for it, so the start was the end and a 0 km route was saved (trip of 2026-12-01).</li>
+      <li class="prop"><b>Before the km: the line says "Rovnaké miesto odchodu a cieľa: zadajte km a vygeneruje sa okruh."</b> The map is empty and the km field stays empty.</li>
+      <li class="prop"><b>You type the km. After a short pause the backend generates a loop of that km</b> (command <code>get_manual_trip_loop</code>, the generator of /mapa). The map shows it. The km stays as typed: no "podľa trasy" note.</li>
+      <li class="prop"><b>"Začiatok" = the end minus the loop drive time</b>, computed by the backend. A new end time keeps the loop and moves the start (<code>get_manual_trip_start</code>). A typed start stays.</li>
+      <li class="prop"><b>"Generovať znova" draws a new loop</b> of the same km. A new km or a new service also draws a new loop.</li>
+      <li class="prop"><b>Outside the loop areas (Home, Bratislava) the line says that there are no loop places.</b> You type the start, and the trip saves without a map.</li>
+      <li class="prop"><b>"Uložiť jazdu" saves the trip, then the loop as its route</b> (mode loop, the loop stops, target = the trip km). /mapa then opens it in loop mode, where "Generovať znova" works.</li>
     </ul>
   </section>
 

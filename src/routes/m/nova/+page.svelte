@@ -31,6 +31,14 @@
 	// Task 94: the backend sends every route alternative. The map and the
 	// chips show them; the chosen one fills the km and the start, and is
 	// saved as the trip's route. With 2+ routing services the user picks one.
+	//
+	// Task 99: the same place as Odkiaľ and Kam is a loop, as on /mapa. The
+	// estimate then has mode 'loop' and no route. The user types the km, and
+	// the backend generates a loop of that km: the map shows it, the start
+	// comes from its drive time, and the loop is saved as the trip's route.
+	// The generator is random, so only a new place, km, service or "Generovať
+	// znova" makes a new loop. A new end time keeps the loop and asks the
+	// backend for the start again.
 
 	// A datetime-local value: local time, "YYYY-MM-DDTHH:MM".
 	function nowLocal(): string {
@@ -66,7 +74,15 @@
 	// uses. Null until get_route_providers answers: then the server default.
 	let providers = $state<RouteProviderKind[]>([]);
 	let provider = $state<RouteProviderKind | null>(null);
-	let chosenRoute = $derived<ManualRoute | null>(estimate?.routes?.[activeRoute] ?? null);
+	// Task 99: the loop of the typed km, when the estimate says 'loop'.
+	let loopEstimate = $state<ManualTripEstimate | null>(null);
+	let loopGenerating = $state(false);
+	// "Generovať znova" increments it, so the loop effect runs again.
+	let loopNonce = $state(0);
+	let isLoop = $derived(estimate?.mode === 'loop');
+	// The routes on screen: the loop in loop mode, else the route estimate.
+	let shown = $derived<ManualTripEstimate | null>(isLoop ? loopEstimate : estimate);
+	let chosenRoute = $derived<ManualRoute | null>(shown?.routes?.[activeRoute] ?? null);
 
 	let busy = $state(false);
 	let formError = $state<string | null>(null);
@@ -164,9 +180,19 @@
 			(r) => {
 				if (seq !== estimateSeq) return;
 				estimating = false;
+				const sameEnds = key === routesKey;
+				const wasLoop = estimate?.mode === 'loop';
 				estimate = r;
-				const keep = key === routesKey && activeRoute < (r.routes?.length ?? 0);
 				routesKey = key;
+				if (r.mode === 'loop') {
+					// A new end time keeps the loop and its start: the start
+					// effect below asks for the start again.
+					if (sameEnds && wasLoop) return;
+					activeRoute = 0;
+					dropEstimated();
+					return;
+				}
+				const keep = sameEnds && activeRoute < (r.routes?.length ?? 0);
 				if (!keep) activeRoute = 0;
 				dropEstimated();
 				fillFromRoute();
@@ -174,25 +200,90 @@
 			(err) => {
 				if (seq !== estimateSeq) return;
 				estimating = false;
-				estimate = {
-					routeKm: null,
-					distanceKm: null,
-					durationMin: null,
-					startDatetime: null,
-					error: String(err),
-					provider: null,
-					routes: []
-				};
+				estimate = failedEstimate('direct', String(err));
 				dropEstimated();
 			}
 		);
 	});
 
-	// The chosen route fills the start and the km. A typed value stays.
+	function failedEstimate(mode: 'loop' | 'direct', error: string): ManualTripEstimate {
+		return {
+			routeKm: null,
+			distanceKm: null,
+			durationMin: null,
+			startDatetime: null,
+			error,
+			provider: null,
+			mode,
+			routes: []
+		};
+	}
+
+	// Task 99: the loop of the typed km. Waits for a pause in the typing:
+	// "4" then "45" would be two random loops, and the first one is wrong.
+	const LOOP_DELAY_MS = 600;
+	let loopSeq = 0;
+	$effect(() => {
+		const place = originEnd;
+		const loop = isLoop;
+		const k = km;
+		const p = provider;
+		void loopNonce;
+		const seq = ++loopSeq;
+		untrack(() => {
+			// The old loop does not fit the new km: never save it.
+			loopEstimate = null;
+			loopGenerating = false;
+		});
+		if (!loop || !place || k === null || k === undefined || !(k > 0)) return;
+		untrack(() => (loopGenerating = true));
+		const timer = setTimeout(() => {
+			api.getManualTripLoop(place, k, untrack(() => end), p).then(
+				(r) => {
+					if (seq !== loopSeq) return;
+					loopGenerating = false;
+					loopEstimate = r;
+					activeRoute = 0;
+					if (r.routes.length > 0) fillFromRoute();
+					else dropEstimated();
+				},
+				(err) => {
+					if (seq !== loopSeq) return;
+					loopGenerating = false;
+					loopEstimate = failedEstimate('loop', String(err));
+					dropEstimated();
+				}
+			);
+		}, LOOP_DELAY_MS);
+		return () => clearTimeout(timer);
+	});
+
+	// Task 99: a new end time moves the start of the loop on screen. The
+	// backend computes it (ADR-008); a typed start stays.
+	let startSeq = 0;
+	$effect(() => {
+		const e = end;
+		const route = untrack(() => (isLoop ? chosenRoute : null));
+		if (!e || !route || !untrack(() => startFromEstimate)) return;
+		const seq = ++startSeq;
+		api.getManualTripStart(e, route.durationMin).then(
+			(value) => {
+				if (seq !== startSeq || !startFromEstimate || chosenRoute !== route) return;
+				start = value;
+			},
+			(err) => console.error('Failed to compute the start:', err)
+		);
+	});
+
+	// Same string as `NO_LOOP_CANDIDATES` in src-tauri/core/src/route_map/areas.rs.
+	const NO_LOOP_CANDIDATES = 'NO_LOOP_CANDIDATES';
+
+	// The chosen route fills the start and the km. A typed value stays. A loop
+	// fills only the start: the user typed its km.
 	function fillFromRoute() {
 		const r = chosenRoute;
-		const startValue = r?.startDatetime ?? estimate?.startDatetime ?? null;
-		const kmValue = r?.distanceKm ?? estimate?.distanceKm ?? null;
+		const startValue = r?.startDatetime ?? shown?.startDatetime ?? null;
+		const kmValue = isLoop ? null : (r?.distanceKm ?? shown?.distanceKm ?? null);
 		if (startValue && (startFromEstimate || !start)) {
 			start = startValue;
 			startFromEstimate = true;
@@ -314,7 +405,8 @@
 						result.trip.id,
 						route.polyline,
 						route.roadKm,
-						estimate?.provider ?? null
+						shown?.provider ?? null,
+						isLoop ? route.waypoints : null
 					);
 				} catch (e) {
 					// The trip is in the book; only its map is missing.
@@ -383,13 +475,13 @@
 				</div>
 			{/if}
 
-			{#if estimate && estimate.routes.length > 0 && originEnd && destinationEnd}
-				<RoutePickerMap routes={estimate.routes} active={activeRoute} onSelect={selectRoute} />
-				{#if estimate.routes.length > 1}
+			{#if shown && shown.routes.length > 0 && originEnd && destinationEnd}
+				<RoutePickerMap routes={shown.routes} active={activeRoute} onSelect={selectRoute} />
+				{#if shown.routes.length > 1}
 					<div class="field-group">
 						<span class="label">{$LL.mobile.add.alternatives()}</span>
 						<div class="chips" data-testid="m-nova-alternatives">
-							{#each estimate.routes as route, i (i)}
+							{#each shown.routes as route, i (i)}
 								<button
 									type="button"
 									class="chip"
@@ -417,8 +509,25 @@
 						{$LL.mobile.add.estimating()}
 					{:else if estimate?.error}
 						<span class="error">{$LL.mobile.add.estimateFailed({ error: estimate.error })}</span>
+					{:else if isLoop}
+						{#if loopGenerating}
+							{$LL.mobile.add.loopGenerating()}
+						{:else if loopEstimate?.error}
+							<span class="error"
+								>{loopEstimate.error.startsWith(NO_LOOP_CANDIDATES)
+									? $LL.mobile.add.loopNoCandidates()
+									: $LL.mobile.add.loopFailed({ error: loopEstimate.error })}</span
+							>
+						{:else if chosenRoute}
+							{$LL.mobile.add.loopSummary({
+								km: chosenRoute.routeKm.toFixed(1),
+								min: chosenRoute.durationMin
+							})}
+						{:else}
+							{$LL.mobile.add.loopNeedsKm()}
+						{/if}
 					{:else if chosenRoute}
-						{(estimate?.routes.length ?? 0) > 1
+						{(shown?.routes.length ?? 0) > 1
 							? $LL.mobile.add.routeNumber({
 									n: activeRoute + 1,
 									km: chosenRoute.routeKm.toFixed(1),
@@ -435,6 +544,14 @@
 						})}
 					{/if}
 				</p>
+				{#if isLoop && loopEstimate && !loopGenerating}
+					<button
+						type="button"
+						class="secondary"
+						onclick={() => loopNonce++}
+						data-testid="m-nova-loop-regenerate">{$LL.mobile.add.loopRegenerate()}</button
+					>
+				{/if}
 
 				<div class="field-group">
 					<label for="m-nova-end">{$LL.mobile.add.end()}</label>
@@ -465,10 +582,10 @@
 						oninput={() => (startFromEstimate = false)}
 						data-testid="m-nova-start"
 					/>
-					{#if startFromEstimate && (chosenRoute?.durationMin ?? estimate?.durationMin) != null}
+					{#if startFromEstimate && (chosenRoute?.durationMin ?? shown?.durationMin) != null}
 						<p class="muted small" data-testid="m-nova-start-hint">
 							{$LL.mobile.add.startFromRoute({
-								min: (chosenRoute?.durationMin ?? estimate?.durationMin)!
+								min: (chosenRoute?.durationMin ?? shown?.durationMin)!
 							})}
 						</p>
 					{/if}

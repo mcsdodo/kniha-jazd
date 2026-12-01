@@ -242,8 +242,10 @@ None needs Fuelio.
 |---------|------|------|
 | `get_places_near` | `lat`, `lon` | Every place with a position, nearest first, and `preselectId`: the nearest place within 300 m, or `null`. Sync, [dispatcher.rs:1207](../../src-tauri/core/src/server/dispatcher.rs). |
 | `get_manual_trip_defaults` | `vehicleId`, `endDatetime` | `originPlaceId`: the destination of the latest trip of the vehicle that starts before the end. On the same start, the higher odometer counts as later. `null` without such a trip. A bad datetime is an error. Sync, [dispatcher.rs:1217](../../src-tauri/core/src/server/dispatcher.rs). |
-| `get_manual_trip_estimate` | per end `originPlaceId` or `originLat` + `originLon` (the same for `destination`), `endDatetime`, `provider?` (Task 94; absent = the server default) | Routes from the origin to the destination, up to 3 alternatives (`MAX_ALTERNATIVES`). Returns `routes[]` in the router order (fastest first), each with `routeKm` (1 decimal), `distanceKm` (whole km, `logbook_km`), `durationMin`, `startDatetime` (the end minus its drive time), `roadKm`, `polyline` and `coordinates`; and `provider`, the service that routed. The top-level `routeKm`, `distanceKm`, `durationMin`, `startDatetime` copy `routes[0]`, and `error` says why a route failed. A failed route or a place without a position is not an error: `routes` is empty and the numbers are `null`. An unknown place id, a bad datetime or a Sygic request without a key (`PROVIDER_NEEDS_SYGIC`) is an error. Async, [dispatcher_async.rs](../../src-tauri/core/src/server/dispatcher_async.rs). |
-| `save_manual_trip_route` | `tripId`, `polyline`, `roadKm`, `provider?` | Task 94. Stores the chosen route as the trip's `trip_routes` row: direct, one way, the waypoints from the trip's two places (not from the browser), `target_km` = the trip km. The trip does not change, so a typed km shows as a deviation on the map. Writes: `check_read_only!`. Sync, [dispatcher.rs](../../src-tauri/core/src/server/dispatcher.rs). |
+| `get_manual_trip_estimate` | per end `originPlaceId` or `originLat` + `originLon` (the same for `destination`), `endDatetime`, `provider?` (Task 94; absent = the server default) | Routes from the origin to the destination, up to 3 alternatives (`MAX_ALTERNATIVES`). Returns `routes[]` in the router order (fastest first), each with `routeKm` (1 decimal), `distanceKm` (whole km, `logbook_km`), `durationMin`, `startDatetime` (the end minus its drive time), `roadKm`, `polyline` and `coordinates`; and `provider`, the service that routed. The top-level `routeKm`, `distanceKm`, `durationMin`, `startDatetime` copy `routes[0]`, and `error` says why a route failed. A failed route or a place without a position is not an error: `routes` is empty and the numbers are `null`. An unknown place id, a bad datetime or a Sygic request without a key (`PROVIDER_NEEDS_SYGIC`) is an error. `mode` is `direct`, or `loop` (Task 99) when the two ends are the same place or the same point: then the router is not asked, `routes` is empty and `error` is `null`. Async, [dispatcher_async.rs](../../src-tauri/core/src/server/dispatcher_async.rs). |
+| `get_manual_trip_loop` | `placeId` or `lat` + `lon`, `targetKm`, `endDatetime`, `provider?` | Task 99. A loop of `targetKm` that starts and ends at the place: `generate_route_internal`, the generator of `/mapa`, so each call can give other stops. The same shape as the estimate, `mode` = `loop`, one route whose `waypoints` are the loop points (place first and last) and whose `startDatetime` is the end minus the loop drive time. A place without a position, a place outside the loop areas (`NO_LOOP_CANDIDATES`) or a failed route is not an error: `routes` is empty and `error` says why. An unknown place id, a bad datetime or a km that is not more than 0 is an error. Async, [dispatcher_async.rs](../../src-tauri/core/src/server/dispatcher_async.rs). |
+| `get_manual_trip_start` | `endDatetime`, `durationMin` | Task 99. The end minus the drive time, `"YYYY-MM-DDTHH:MM"`. The page calls it when the end time of a loop changes: a new loop would have other stops. Sync, [dispatcher.rs](../../src-tauri/core/src/server/dispatcher.rs). |
+| `save_manual_trip_route` | `tripId`, `polyline`, `roadKm`, `provider?`, `waypoints?` | Task 94. Stores the chosen route as the trip's `trip_routes` row, `target_km` = the trip km. The trip does not change, so a typed km shows as a deviation on the map. Task 99: the trip decides the mode (`mode_for`, as on `/mapa`), not the browser. A direct route takes its two points from the trip places, and `waypoints` must be absent. A loop (origin = destination) needs the `waypoints` of the generated loop; without them the save is an error and writes no row. Writes: `check_read_only!`. Sync, [dispatcher.rs](../../src-tauri/core/src/server/dispatcher.rs). |
 
 The 300 m radius is `PLACE_PRESELECT_RADIUS_M` in
 [fuelio_cmd.rs:407](../../src-tauri/core/src/commands_internal/fuelio_cmd.rs).
@@ -272,12 +274,18 @@ with the GPS route of a Fuelio trip, so a failed route save keeps the trip.
         -> get_manual_trip_estimate(ends, end, provider)
                                                        -> map + chips, Začiatok, km
   tap a chip or a grey line                            -> Začiatok, km of that route
+  same place both ends (Task 99): estimate mode = loop -> "zadajte km"
+        type km (600 ms pause) | Generovať znova
+        -> get_manual_trip_loop(place, km, end, provider)
+                                                       -> loop on the map, Začiatok
+        new end time -> get_manual_trip_start(end, min) -> Začiatok, same loop
   Uložiť jazdu
         -> create_place (each new end, once)
         -> create_trip_cascade(dryRun)                 -> later trips move?
              yes -> odometer dialog -> create_trip_cascade
              no  -> create_trip_cascade
-        -> save_manual_trip_route(trip, chosen route)  -> trip detail shows the map
+        -> save_manual_trip_route(trip, chosen route [, loop points])
+                                                       -> trip detail shows the map
 
 /m/fuelio
   open  -> get_fuelio_crosscheck (local)  |  sync_fuelio_dropbox(year)
@@ -295,7 +303,7 @@ with the GPS route of a Fuelio trip, so a failed route save keeps the trip.
 | [src/routes/m/](../../src/routes/m/) | The five phone pages |
 | [src/lib/components/mobile/](../../src/lib/components/mobile/) | Place picker, maps, trip card and detail, bar, vehicle gate |
 | [OdometerCascadeModal.svelte](../../src/lib/components/OdometerCascadeModal.svelte) | The odometer dialog; a `max-width: 600px` block for the phone |
-| [commands_internal/mobile.rs](../../src-tauri/core/src/commands_internal/mobile.rs) | `get_places_near`, `get_manual_trip_defaults`, `get_manual_trip_estimate`, `save_manual_trip_route` |
+| [commands_internal/mobile.rs](../../src-tauri/core/src/commands_internal/mobile.rs) | `get_places_near`, `get_manual_trip_defaults`, `get_manual_trip_estimate`, `get_manual_trip_loop`, `get_manual_trip_start`, `save_manual_trip_route` |
 | [RoutePickerMap.svelte](../../src/lib/components/mobile/RoutePickerMap.svelte) | Task 94: the route alternatives on one map; a tap on a grey line chooses it |
 | [commands_internal/fuelio_cmd.rs](../../src-tauri/core/src/commands_internal/fuelio_cmd.rs) | `PLACE_PRESELECT_RADIUS_M`, `places_by_distance`, `TripEnd`, the new places of the Fuelio add |
 | [server/dispatcher.rs](../../src-tauri/core/src/server/dispatcher.rs) | Sync arms |
@@ -360,6 +368,19 @@ with the GPS route of a Fuelio trip, so a failed route save keeps the trip.
   name in the PC Fuelio dialog. The spec is changed for the 300 m preselect, but it was
   not run after the change.
 
+- **Why a loop for the same place, and why the km first? (Task 99)** The router gives
+  0 km and 0 min from a place to the same place, so the old page set the start to the
+  end and saved a 0 km line as a direct route. `/mapa` then could not make it again. An
+  A -> A trip is a loop on `/mapa` (`mode_for`), so the phone makes the same loop. For a
+  loop the km is the input and the route follows it, the reverse of A -> B.
+- **Why does a new end time keep the loop?** The generator is random. A new loop at each
+  edit of the end time would change the stops under the user. So only a new place, km,
+  service or "Generovať znova" draws a loop, and the backend only moves the start
+  (`get_manual_trip_start`, ADR-008).
+- **Why does the backend decide the mode of a saved route?** The browser could send a
+  direct route for an A -> A trip again. `save_manual_trip_route` takes the mode from the
+  trip, so `/mapa` and the phone cannot disagree.
+
 ## Known Limits
 
 - **Current year only** in the phone Fuelio list. An older drive needs the PC page.
@@ -369,6 +390,8 @@ with the GPS route of a Fuelio trip, so a failed route save keeps the trip.
   message, and the user picks from the list or uses the address search.
 - **Not tested on a real phone:** the back gesture from the detail, and the odometer
   dialog at phone width. A headless browser checked the pages.
+- **A 0 km route saved before Task 99 stays.** No migration repairs it. On `/mapa`,
+  press "Odstrániť mapu", reload the page, and save the loop.
 - **Places spec gaps (Task 96):** no spec starts the server in read-only mode, and no spec drags the pin. The tap test covers the same `onpick` path.
 
 ## Related
@@ -381,3 +404,4 @@ with the GPS route of a Fuelio trip, so a failed route save keeps the trip.
 - [BIZ-031](../../DECISIONS.md#biz-031-a-new-trip-preselects-a-place-only-within-300-m-and-a-new-place-is-always-offered), [BIZ-032](../../DECISIONS.md#biz-032-the-phone-manual-entry-fills-the-origin-the-start-and-the-km)
 - [_tasks/_done/96-mobile-places/](../../_tasks/_done/96-mobile-places/01-task.md) -- planning of the places editor
 - [_tasks/93-mobile-ui/](../../_tasks/93-mobile-ui/01-task.md) -- planning
+- [_tasks/99-mobile-loop-trip/](../../_tasks/99-mobile-loop-trip/01-task.md) -- the loop for the same origin and destination

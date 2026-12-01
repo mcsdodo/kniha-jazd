@@ -25,6 +25,9 @@ databázu len na čítanie.
 - **Prepínač PC a telefón** - Hlavička každej PC stránky má vpravo prepínač s dvoma ikonami, monitor a telefón, pri každej šírke okna. Ikona telefónu otvorí `/m`. Úvodná stránka `/m` má rovnaký prepínač v hornej lište a ikona monitora otvorí PC stránku. Prepínač nahradil odkaz Mobilná verzia, ktorý sa ukazoval len na úzkej obrazovke, a odkaz Otvoriť tabuľku (PC) na `/m`.
 - **Popis zostatku paliva** - Údaj Zostatok v hlavičke stránky Jazdy a na úvodnej stránke `/m` má nový popis Zostatok podľa knihy jázd. Popis odlišuje vypočítaný zostatok od hodnoty zo senzora Home Assistant. Stĺpec Zostatok v tabuľke jázd sa nemení.
 
+### Opravené
+- **Jazda s rovnakým miestom odchodu a cieľa na telefóne** - Ak na stránke `/m/nova` vyberiete to isté miesto ako Odkiaľ aj Kam, stránka už nehľadá trasu z miesta do toho istého miesta. Takáto trasa mala 0 km a 0 min, takže začiatok bol rovnaký ako koniec a jazda dostala prázdnu mapu, ktorú `/mapa` nevedela znova vygenerovať. Teraz zadáte km a stránka vygeneruje okruh s týmito km, rovnako ako `/mapa`. Začiatok sa vypočíta z času jazdy po okruhu, tlačidlo Generovať znova nakreslí nový okruh a jazda sa uloží s okruhom ako trasou. Mimo oblastí okruhov (domov, Bratislava) zadáte začiatok sami a jazda sa uloží bez mapy. Jazda, ktorá už má prázdnu mapu, sa neopraví sama: na `/mapa` stlačte Odstrániť mapu, obnovte stránku a uložte okruh.
+
 ## [2.9.0] - 2026-11-23
 
 ### Pokyny k aktualizácii
