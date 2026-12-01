@@ -21,6 +21,15 @@ databázu len na čítanie.
 - **Strata údajov:** žiadna
 - **Image, volume, port:** bez zmeny
 
+## [2.10.0] - 2026-12-01
+
+### Pokyny k aktualizácii
+- **Potrebný zásah:** nie
+- **Premenné prostredia:** bez zmeny
+- **Migrácie databázy:** žiadne
+- **Strata údajov:** žiadna
+- **Image, volume, port:** bez zmeny
+
 ### Zmenené
 - **Prepínač PC a telefón** - Hlavička každej PC stránky má vpravo prepínač s dvoma ikonami, monitor a telefón, pri každej šírke okna. Ikona telefónu otvorí `/m`. Úvodná stránka `/m` má rovnaký prepínač v hornej lište a ikona monitora otvorí PC stránku. Prepínač nahradil odkaz Mobilná verzia, ktorý sa ukazoval len na úzkej obrazovke, a odkaz Otvoriť tabuľku (PC) na `/m`.
 - **Popis zostatku paliva** - Údaj Zostatok v hlavičke stránky Jazdy a na úvodnej stránke `/m` má nový popis Zostatok podľa knihy jázd. Popis odlišuje vypočítaný zostatok od hodnoty zo senzora Home Assistant. Stĺpec Zostatok v tabuľke jázd sa nemení.
