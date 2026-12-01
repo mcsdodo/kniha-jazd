@@ -110,9 +110,10 @@ pub struct ManualRoute {
     pub polyline: String,
     /// Decoded `[lat, lon]` pairs, ready for L.polyline.
     pub coordinates: Vec<[f64; 2]>,
-    /// Task 99: the points of a loop, place first and last. The page sends
-    /// them back to save the loop. Empty for a direct route: its points are
-    /// the trip places.
+    /// Task 99: the points of a loop, the start point first and last (the place
+    /// in Bratislava, the bundled "Home Base" node in the Home area, as on
+    /// `/mapa`). The page sends them back to save the loop. Empty for a
+    /// direct route: its points are the trip places.
     pub waypoints: Vec<Waypoint>,
 }
 

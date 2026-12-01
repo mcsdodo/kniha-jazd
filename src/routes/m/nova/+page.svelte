@@ -223,8 +223,12 @@
 	// "4" then "45" would be two random loops, and the first one is wrong.
 	const LOOP_DELAY_MS = 600;
 	let loopSeq = 0;
+	// The place of the loop as a string. A new end time reloads the default
+	// origin as a new object with the same place: that must keep the loop.
+	let loopPlaceKey = $derived(originEnd ? JSON.stringify(originEnd) : '');
 	$effect(() => {
-		const place = originEnd;
+		void loopPlaceKey;
+		const place = untrack(() => originEnd);
 		const loop = isLoop;
 		const k = km;
 		const p = provider;

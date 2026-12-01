@@ -14,7 +14,7 @@
 
 import { waitForAppReady } from '../../utils/app';
 import { ensureLanguage } from '../../utils/language';
-import { rpc, seedVehicle, setActiveVehicle } from '../../utils/db';
+import { rpc, seedTrip, seedVehicle, setActiveVehicle } from '../../utils/db';
 
 interface Trip {
   id: string;
@@ -27,6 +27,17 @@ interface RouteMap {
   mode: 'loop' | 'direct';
   waypoints: { lat: number; lon: number }[];
   coordinates: [number, number][];
+}
+
+/** A local time as a datetime-local value, "YYYY-MM-DDTHH:MM". */
+function localValue(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** A datetime-local value moved by `minutes`. */
+function shiftLocal(value: string, minutes: number): string {
+  return localValue(new Date(new Date(value).getTime() + minutes * 60 * 1000));
 }
 
 /** Set an input in one step: typing "45" would fire "4" first. */
@@ -151,6 +162,18 @@ describe('Tier 2: phone manual trip route', () => {
       lon: 17.12,
       source: 'manual',
     });
+    // The last trip ended at the place, so "Odkiaľ" starts with it (the
+    // default origin). A new end time reloads that default: the loop must
+    // stay all the same.
+    const earlier = await seedTrip({
+      vehicleId,
+      startDatetime: localValue(new Date(Date.now() - 24 * 3600 * 1000)),
+      origin: 'Loop Test Start',
+      destination: 'Loop Test Home',
+      distanceKm: 10,
+      odometer: 50010,
+      purpose: 'earlier',
+    });
 
     await setActiveVehicle(vehicleId);
     await browser.emulate('geolocation', { latitude: 48.155, longitude: 17.12, accuracy: 10 });
@@ -170,7 +193,11 @@ describe('Tier 2: phone manual trip route', () => {
     );
     if (await pickExisting.isExisting()) await pickExisting.click();
     await pick('m-nova-destination', home.id);
-    await pick('m-nova-origin', home.id);
+    const origin = await $('[data-testid="m-nova-origin-select"]');
+    await browser.waitUntil(async () => (await origin.getValue()) === home.id, {
+      timeout: 10000,
+      timeoutMsg: 'Odkiaľ did not start with the destination of the last trip',
+    });
 
     // Not routed from the place to the same place: the page asks for the km.
     const summary = await $('[data-testid="m-nova-route"]');
@@ -193,6 +220,22 @@ describe('Tier 2: phone manual trip route', () => {
     expect(new Date(end).getTime() - new Date(start).getTime()).toBe(60 * 60 * 1000);
     await $('[data-testid="m-nova-loop-regenerate"]').waitForDisplayed({ timeout: 5000 });
 
+    // A new end time moves the start and keeps the loop: a new loop would
+    // mount a new map, without this mark.
+    await browser.execute(() => {
+      (document.querySelector('[data-testid="m-nova-map"]') as HTMLElement).dataset.kept = 'yes';
+    });
+    const newEnd = shiftLocal(end, -30);
+    await setInput('m-nova-end', newEnd);
+    await browser.waitUntil(
+      async () => (await $('[data-testid="m-nova-start"]').getValue()) === shiftLocal(newEnd, -60),
+      { timeout: 10000, timeoutMsg: 'the start did not follow the new end time' }
+    );
+    // Longer than the 600 ms pause before a new loop.
+    await browser.pause(1500);
+    expect(await $('[data-testid="m-nova-map"]').getAttribute('data-kept')).toBe('yes');
+    expect(await origin.getValue()).toBe(home.id);
+
     await $('[data-testid="m-nova-save"]').click();
     await browser.waitUntil(async () => (await browser.getUrl()).endsWith('/m'), {
       timeout: 15000,
@@ -201,7 +244,9 @@ describe('Tier 2: phone manual trip route', () => {
     expect(await $('.toast-error').isExisting()).toBe(false);
 
     const year = new Date().getFullYear();
-    const trips = await rpc<Trip[]>('get_trips_for_year', { vehicleId, year });
+    const trips = (await rpc<Trip[]>('get_trips_for_year', { vehicleId, year })).filter(
+      (t) => t.id !== earlier.id
+    );
     expect(trips.length).toBe(1);
     expect(trips[0].distanceKm).toBe(45);
     const route = await rpc<RouteMap | null>('get_trip_route', { tripId: trips[0].id });
