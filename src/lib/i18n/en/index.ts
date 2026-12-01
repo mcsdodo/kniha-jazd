@@ -48,7 +48,7 @@ const en = {
 		fuel: 'Fuel',
 		consumption: 'Consumption',
 		deviation: 'Deviation',
-		remaining: 'Remaining',
+		remaining: 'Remaining per logbook',
 	},
 
 	// Vehicle info

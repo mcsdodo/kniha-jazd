@@ -255,7 +255,7 @@ header.page p { margin: 4px 0; color: var(--page-muted); max-width: 80ch; }
           <div class="info-grid">
             <div class="info-item"><span class="label">Celkovo najazdené</span><span class="value">19 043 km</span></div>
             <div class="info-item"><span class="label">PHM</span><span class="value">1110.2 L / 1928.84 €</span></div>
-            <div class="info-item"><span class="label">Zostatok</span><span class="value">52.5 L <span class="muted" style="font-weight:400">(treba dotankovať 12.0 L)</span></span></div>
+            <div class="info-item"><span class="label">Zostatok podľa knihy jázd</span><span class="value">52.5 L <span class="muted" style="font-weight:400">(treba dotankovať 12.0 L)</span></span></div>
             <div class="info-item"><span class="label">Spotreba</span><span class="value">5.88 L/100km</span></div>
             <div class="info-item warning"><span class="label">Odchýlka</span><span class="value">121.4%</span></div>
             <div class="info-item warning"><span class="label">Reálne ODO</span><span class="value">73 902 km <span style="font-weight:400">(88 km chýba v knihe jázd)</span></span></div>
@@ -272,7 +272,7 @@ header.page p { margin: 4px 0; color: var(--page-muted); max-width: 80ch; }
       <li>"Export pre tlač" opens the printed logbook in a new tab (<code>export_html</code>, frame 11). "Export do Excelu" downloads an <code>.xlsx</code> file (<code>export_xlsx</code>). Both use the hidden columns and the sort order of the grid. Both are disabled with 0 trips, and read "Exportujem..." while they run.</li>
       <li>Row 1 is the vehicle. "VIN" and "Vodič" show only when they are set.</li>
       <li>Row 2 comes from <code>calculate_trip_stats</code>. "Odchýlka" is the year from the closed fill-up periods (BIZ-033), and it turns orange over the limit. It hides when no period is closed.</li>
-      <li>With a Home Assistant fuel sensor, "Zostatok" adds "(treba dotankovať N L)" or "(v nádrži je o N L viac)", or "(Chyba pripojenia k HA)".</li>
+      <li>With a Home Assistant fuel sensor, "Zostatok podľa knihy jázd" adds "(treba dotankovať N L)" or "(v nádrži je o N L viac)", or "(Chyba pripojenia k HA)".</li>
       <li>With a Home Assistant odometer sensor, "Reálne ODO" shows the real odometer and the difference: "(N km treba najazdiť)" or "(N km chýba v knihe jázd)". It turns orange when the real odometer is 50 km or more ahead of the book. It refreshes every 5 min.</li>
       <li>The yellow banner shows only when the year is over the limit. It shows the margin and the extra km that bring it back under 20 %. It has no buttons: the suggestions are the 💡 fill-up in the legend and the magic fill in the editor.</li>
     </ul>

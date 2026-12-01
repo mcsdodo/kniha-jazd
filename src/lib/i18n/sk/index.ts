@@ -48,7 +48,7 @@ const sk = {
 		fuel: 'PHM',
 		consumption: 'Spotreba',
 		deviation: 'Odchýlka',
-		remaining: 'Zostatok',
+		remaining: 'Zostatok podľa knihy jázd',
 	},
 
 	// Vehicle info

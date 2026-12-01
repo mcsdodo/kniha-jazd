@@ -148,7 +148,7 @@ type RootTranslation = {
 		 */
 		deviation: string
 		/**
-		 * Z​o​s​t​a​t​o​k
+		 * Z​o​s​t​a​t​o​k​ ​p​o​d​ľ​a​ ​k​n​i​h​y​ ​j​á​z​d
 		 */
 		remaining: string
 	}
@@ -3757,7 +3757,7 @@ export type TranslationFunctions = {
 		 */
 		deviation: () => LocalizedString
 		/**
-		 * Zostatok
+		 * Zostatok podľa knihy jázd
 		 */
 		remaining: () => LocalizedString
 	}
