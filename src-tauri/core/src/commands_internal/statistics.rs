@@ -12,8 +12,7 @@ use crate::calculations::energy::{
 use crate::calculations::phev::calculate_phev_trip_consumption;
 use crate::calculations::{
     calculate_buffer_km, calculate_closed_period_totals, calculate_consumption_rate,
-    calculate_fuel_level, calculate_fuel_used, calculate_margin_percent, from_cents,
-    is_within_legal_limit, to_cents,
+    calculate_margin_percent, from_cents, is_within_legal_limit, to_cents,
 };
 use crate::constants::defaults;
 use crate::db::Database;
@@ -67,10 +66,17 @@ pub fn calculate_trip_stats_internal(
         .map_err(|e| e.to_string())?;
     trips.sort_by(|a, b| trip_order(a, b));
 
-    // If no trips, return default values
+    // If no trips, return default values. The fuel remaining is still the
+    // logbook end state: the carryover from the year before.
     if trips.is_empty() {
         return Ok(TripStats {
-            fuel_remaining_liters: tank_size,
+            fuel_remaining_liters: get_year_start_fuel_remaining(
+                db,
+                &vehicle_id,
+                year,
+                tank_size,
+                tp_consumption,
+            )?,
             avg_consumption_rate: 0.0,
             last_consumption_rate: 0.0,
             margin_percent: None,
@@ -132,20 +138,15 @@ pub fn calculate_trip_stats_internal(
         tp_consumption
     };
 
-    // Calculate current fuel level by processing all trips sequentially
-    // Note: For accurate fuel level, we should use per-period rates, but for header display
-    // we use the last consumption rate as a reasonable approximation
-    // Start with carryover from previous year (or full tank if no previous data)
-    let mut current_fuel =
-        get_year_start_fuel_remaining(&db, &vehicle_id, year, tank_size, tp_consumption)?;
-
-    for trip in &trips {
-        // Calculate fuel used for this trip
-        let fuel_used = calculate_fuel_used(trip.distance_km, last_consumption_rate);
-
-        // Update fuel level
-        current_fuel = calculate_fuel_level(current_fuel, fuel_used, trip.fuel_liters, tank_size);
-    }
+    // "Zostatok podľa knihy jázd" is the logbook end state: the grid's fuel
+    // remaining after the last trip in book order. It uses the same period
+    // rates and carryover as the grid, so after a full-tank fill-up it is
+    // exactly the tank size.
+    let grid = build_trip_grid_data(db, &vehicle_id, year)?;
+    let current_fuel = trips
+        .last()
+        .and_then(|t| grid.fuel_remaining.get(&t.id.to_string()).copied())
+        .unwrap_or(grid.year_start_fuel);
 
     // Check if over legal limit - ANY fill-up window must be within 120% of TP
     // (not just the average, since each window is separately auditable)

@@ -6002,3 +6002,95 @@ fn trip_stats_overall_deviation_is_none_without_fuel() {
     let stats = calculate_trip_stats_internal(&db, vehicle.id.to_string(), 2026).unwrap();
     assert_eq!(stats.overall_deviation_percent, None);
 }
+
+// ========================================================================
+// Header "Zostatok podľa knihy jázd" (TripStats.fuel_remaining_liters):
+// the logbook end state, the same value as the grid's last row
+// ========================================================================
+
+/// A trip of `vehicle` on `date` with `km`, ending at `odo`, with an optional
+/// full-tank fill-up of `fuel` liters.
+fn stats_trip(vehicle: &Vehicle, date: (i32, u32, u32), km: f64, odo: f64, fuel: Option<f64>) -> Trip {
+    let mut trip = make_trip_without_fuel(NaiveDate::from_ymd_opt(date.0, date.1, date.2).unwrap());
+    trip.vehicle_id = vehicle.id;
+    trip.distance_km = km;
+    trip.odometer = odo;
+    trip.fuel_liters = fuel;
+    trip.fuel_cost_eur = fuel.map(|l| l * 1.5);
+    trip.full_tank = fuel.is_some();
+    trip
+}
+
+fn stats_vehicle(db: &Database) -> Vehicle {
+    // 66 L tank, TP 5.1 l/100km - the production car
+    let vehicle =
+        crate::models::Vehicle::new("Test Car".to_string(), "BA123XY".to_string(), 66.0, 5.1, 0.0);
+    db.create_vehicle(&vehicle).expect("Failed to create vehicle");
+    vehicle
+}
+
+/// The grid's fuel remaining after the last trip in book order.
+fn grid_last_fuel_remaining(db: &Database, vehicle: &Vehicle, year: i32) -> f64 {
+    let grid = build_trip_grid_data(db, &vehicle.id.to_string(), year).unwrap();
+    let mut trips = grid.trips.clone();
+    trips.sort_by(|a, b| trip_order(a, b));
+    grid.fuel_remaining[&trips.last().unwrap().id.to_string()]
+}
+
+#[test]
+fn trip_stats_fuel_remaining_is_tank_size_after_full_tank_fillup() {
+    // Window 1: 100 km, 4 L (4.0 l/100km). Window 2: 500 km, 30 L (6.0 l/100km).
+    // The last trip is a full-tank fill-up, so the logbook ends at a full tank.
+    // A single "last window" rate for the whole year gave 64 L here.
+    let db = Database::in_memory().unwrap();
+    let vehicle = stats_vehicle(&db);
+    for trip in [
+        stats_trip(&vehicle, (2026, 3, 1), 100.0, 100.0, Some(4.0)),
+        stats_trip(&vehicle, (2026, 3, 2), 400.0, 500.0, None),
+        stats_trip(&vehicle, (2026, 3, 3), 100.0, 600.0, Some(30.0)),
+    ] {
+        db.create_trip(&db.with_places_for_test(&trip)).unwrap();
+    }
+
+    let stats = calculate_trip_stats_internal(&db, vehicle.id.to_string(), 2026).unwrap();
+
+    assert_eq!(stats.fuel_remaining_liters, 66.0);
+    assert_eq!(stats.fuel_remaining_liters, grid_last_fuel_remaining(&db, &vehicle, 2026));
+}
+
+#[test]
+fn trip_stats_fuel_remaining_matches_grid_with_open_window() {
+    // A closed window at 5.0 l/100km, then 200 km without a fill-up. The open
+    // window uses the TP rate (5.1), as in the grid: 66 - 10.2 = 55.8 L.
+    let db = Database::in_memory().unwrap();
+    let vehicle = stats_vehicle(&db);
+    for trip in [
+        stats_trip(&vehicle, (2026, 3, 1), 100.0, 100.0, Some(5.0)),
+        stats_trip(&vehicle, (2026, 3, 2), 200.0, 300.0, None),
+    ] {
+        db.create_trip(&db.with_places_for_test(&trip)).unwrap();
+    }
+
+    let stats = calculate_trip_stats_internal(&db, vehicle.id.to_string(), 2026).unwrap();
+
+    assert!((stats.fuel_remaining_liters - 55.8).abs() < 1e-9, "got {}", stats.fuel_remaining_liters);
+    assert_eq!(stats.fuel_remaining_liters, grid_last_fuel_remaining(&db, &vehicle, 2026));
+}
+
+#[test]
+fn trip_stats_fuel_remaining_without_trips_is_year_carryover() {
+    // 2025 ends 300 km after a full tank, at the TP rate: 66 - 15.3 = 50.7 L.
+    // 2026 has no trips yet, so the logbook end state is still 50.7 L.
+    let db = Database::in_memory().unwrap();
+    let vehicle = stats_vehicle(&db);
+    for trip in [
+        stats_trip(&vehicle, (2025, 11, 1), 100.0, 100.0, Some(6.0)),
+        stats_trip(&vehicle, (2025, 12, 1), 300.0, 400.0, None),
+    ] {
+        db.create_trip(&db.with_places_for_test(&trip)).unwrap();
+    }
+
+    let stats = calculate_trip_stats_internal(&db, vehicle.id.to_string(), 2026).unwrap();
+
+    assert!((stats.fuel_remaining_liters - 50.7).abs() < 1e-9, "got {}", stats.fuel_remaining_liters);
+}
