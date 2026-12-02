@@ -2,12 +2,13 @@
 
 Quick overview of all tasks and their status.
 
-**Last updated:** 2026-11-28 (Task [98](./_done/98-view-switch/) done.)
+**Last updated:** 2026-12-02 (Task [100](100-no-partial-fillup/) added.)
 
 ## Active Tasks
 
 | # | Task | Status | Notes |
 |---|------|--------|-------|
+| 100 | [No Partial Fill-up](100-no-partial-fillup/) | 📋 Planning | Remove the partial fill-up (`full_tank = false`): every fill-up is a full tank and closes its window; the "Plná" checkbox and the `*` marker go away. Open: the one partial row in production (2025-09-25, 19.67 L), the migration, the column, the RPC argument. Mockup first |
 | 99 | [Mobile Loop Trip](99-mobile-loop-trip/) | 🟡 In Progress | `/m/nova` with the same origin and destination: a loop of the typed km instead of a 0 km A -> A route; the backend takes the route mode from the trip; branch `feat/mobile-loop-trip` |
 | 95 | [UI Mockups](95-ui-mockups/) | 🟡 In Progress | Mockup-first workflow for UI changes (`/mockup` skill, mockup files in [docs/mockups/](../docs/mockups/README.md), drift check in `/verify`); mockups of all PC pages, each published as a private claude.ai artifact |
 | 94 | [Mobile Route Alternatives](94-mobile-route-alternatives/) | 🟡 In Progress | `/m/nova`: route map, route alternatives (chips + tap on the map), OSRM / Sygic switch, the chosen route saved with the trip; branch `feat/mobile-route-alternatives` |
