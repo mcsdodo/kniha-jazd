@@ -21,6 +21,15 @@ databázu len na čítanie.
 - **Strata údajov:** žiadna
 - **Image, volume, port:** bez zmeny
 
+## [2.10.1] - 2026-12-02
+
+### Pokyny k aktualizácii
+- **Potrebný zásah:** nie
+- **Premenné prostredia:** bez zmeny
+- **Migrácie databázy:** žiadne
+- **Strata údajov:** žiadna
+- **Image, volume, port:** bez zmeny
+
 ### Opravené
 - **Zostatok podľa knihy jázd** - Údaj v hlavičke stránky Jazdy, na `/m` a `/m/jazdy` a porovnanie "na dotankovanie" v Home Assistant sa teraz rovná zostatku poslednej jazdy v tabuľke jázd. Po tankovaní do plna je to presne objem nádrže. Predtým sa použila jedna spotreba na celý rok a plná nádrž sa ignorovala, takže ostrá databáza ukazovala 63,2 L namiesto 66,0 L. Rok bez jázd ukáže prenos z predchádzajúceho roka, nie plnú nádrž.
 
