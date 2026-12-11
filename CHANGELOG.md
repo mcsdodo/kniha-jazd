@@ -21,6 +21,9 @@ databázu len na čítanie.
 - **Strata údajov:** žiadna
 - **Image, volume, port:** bez zmeny
 
+### Zmenené
+- Pri "Zostatok podľa knihy jázd" sa ukazuje reálne palivo v nádrži zo senzora Home Assistant, "(reálny zostatok N L)". Predtým sa ukazoval iba rozdiel, "(treba dotankovať N L)", z ktorého reálne palivo nebolo vidieť.
+
 ## [2.10.1] - 2026-12-02
 
 ### Pokyny k aktualizácii

@@ -72,7 +72,6 @@
 		haReadings(
 			$activeVehicleStore ? $haStore.cache.get($activeVehicleStore.id) : null,
 			summary?.maxOdo ?? null,
-			summary?.stats.fuelRemainingLiters ?? null,
 			$activeVehicleStore?.tankSizeLiters
 		)
 	);
@@ -164,11 +163,9 @@
 					<span>{$LL.stats.remaining()}</span>
 					<span class="end" data-testid="mobile-stat-remaining">
 						{fixed(st.fuelRemainingLiters, 1)} l
-						{#if ha.fuelRefill !== null}
+						{#if ha.fuelLiters !== null}
 							<small class="ha-fuel" data-testid="mobile-stat-ha-fuel"
-								>{ha.fuelRefill >= 0
-									? $LL.homeAssistant.fuelToRefill({ liters: fixed(ha.fuelRefill, 1) })
-									: $LL.homeAssistant.fuelSurplus({ liters: fixed(Math.abs(ha.fuelRefill), 1) })}</small
+								>{$LL.homeAssistant.realFuelLiters({ liters: fixed(ha.fuelLiters, 1) })}</small
 							>
 						{:else if $haStore.fuelError && $activeVehicleStore?.haFuelLevelSensor}
 							<small class="error">{$LL.homeAssistant.fetchError()}</small>

@@ -56,11 +56,10 @@
 	// One helper for this page and the phone start page (haReadings.ts).
 	$: haOdoCache = $activeVehicleStore ? $haStore.cache.get($activeVehicleStore.id) : null;
 	$: maxLoggedOdo = trips.length > 0 ? Math.max(...trips.map(t => t.odometer)) : null;
-	$: ha = haReadings(haOdoCache, maxLoggedOdo, stats?.fuelRemainingLiters ?? null, $activeVehicleStore?.tankSizeLiters);
+	$: ha = haReadings(haOdoCache, maxLoggedOdo, $activeVehicleStore?.tankSizeLiters);
 	$: haOdoDelta = ha.odoDelta;
 	$: haOdoWarning = ha.odoWarning;
 	$: haFuelLiters = ha.fuelLiters;
-	$: haFuelRefill = ha.fuelRefill ?? 0;
 
 	// Format staleness (time since fetch)
 	function formatStaleness(fetchedAt: number): string {
@@ -308,7 +307,7 @@
 						<span class="value">
 							{stats.fuelRemainingLiters.toFixed(1)} L
 							{#if haFuelLiters !== null}
-								<span class="ha-fuel" title={$LL.homeAssistant.realFuelTooltip()}>({haFuelRefill >= 0 ? $LL.homeAssistant.fuelToRefill({ liters: haFuelRefill.toFixed(1) }) : $LL.homeAssistant.fuelSurplus({ liters: Math.abs(haFuelRefill).toFixed(1) })})</span>
+								<span class="ha-fuel" title={$LL.homeAssistant.realFuelTooltip()}>({$LL.homeAssistant.realFuelLiters({ liters: haFuelLiters.toFixed(1) })})</span>
 							{:else if $haStore.fuelError && $activeVehicleStore?.haFuelLevelSensor}
 								<span class="ha-fuel-error" title={$LL.homeAssistant.realFuelTooltip()}>({$LL.homeAssistant.fetchError()})</span>
 							{/if}

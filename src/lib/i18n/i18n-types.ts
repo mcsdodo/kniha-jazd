@@ -3270,15 +3270,10 @@ type RootTranslation = {
 		 */
 		deltaToDrive: string
 		/**
-		 * t​r​e​b​a​ ​d​o​t​a​n​k​o​v​a​ť​ ​{​l​i​t​e​r​s​}​ ​L
+		 * r​e​á​l​n​y​ ​z​o​s​t​a​t​o​k​ ​{​l​i​t​e​r​s​}​ ​L
 		 * @param {string} liters
 		 */
-		fuelToRefill: RequiredParams<'liters'>
-		/**
-		 * v​ ​n​á​d​r​ž​i​ ​j​e​ ​o​ ​{​l​i​t​e​r​s​}​ ​L​ ​v​i​a​c
-		 * @param {string} liters
-		 */
-		fuelSurplus: RequiredParams<'liters'>
+		realFuelLiters: RequiredParams<'liters'>
 		/**
 		 * p​r​e​d
 		 */
@@ -6778,13 +6773,9 @@ export type TranslationFunctions = {
 		 */
 		deltaToDrive: () => LocalizedString
 		/**
-		 * treba dotankovať {liters} L
+		 * reálny zostatok {liters} L
 		 */
-		fuelToRefill: (arg: { liters: string }) => LocalizedString
-		/**
-		 * v nádrži je o {liters} L viac
-		 */
-		fuelSurplus: (arg: { liters: string }) => LocalizedString
+		realFuelLiters: (arg: { liters: string }) => LocalizedString
 		/**
 		 * pred
 		 */

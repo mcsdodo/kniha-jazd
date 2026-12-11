@@ -16,27 +16,21 @@ export interface HaReadings {
 	odoWarning: boolean;
 	/** The real fuel in the tank, in liters, or null without a reading or a tank size. */
 	fuelLiters: number | null;
-	/** Book fuel remaining minus the real fuel. Positive: liters to refill. */
-	fuelRefill: number | null;
 }
 
 export function haReadings(
 	cache: HaOdoCache | null | undefined,
 	maxLoggedOdo: number | null,
-	fuelRemainingLiters: number | null,
 	tankSizeLiters: number | null | undefined
 ): HaReadings {
 	const odo = cache ? cache.value : null;
 	const odoDelta = odo !== null && maxLoggedOdo !== null ? odo - maxLoggedOdo : null;
 	const percent = cache?.fuelLevelPercent ?? null;
 	const fuelLiters = percent !== null && tankSizeLiters ? (percent * tankSizeLiters) / 100 : null;
-	const fuelRefill =
-		fuelLiters !== null && fuelRemainingLiters !== null ? fuelRemainingLiters - fuelLiters : null;
 	return {
 		odo,
 		odoDelta,
 		odoWarning: odoDelta !== null && odoDelta >= HA_ODO_WARNING_KM,
-		fuelLiters,
-		fuelRefill
+		fuelLiters
 	};
 }
